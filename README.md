@@ -33,6 +33,21 @@ La synchronisation serverless utilise des requêtes HTTP de polling plutôt qu'u
 
 Le site Parties est un client statique qui relaie ses requêtes `/api/*` vers le backend Netlify indiqué par `NEXT_PUBLIC_PARTIES_API_URL`. Définissez cette variable avec l'URL HTTPS racine du site hébergeant les routes API avant son build. Ce proxy permet au navigateur d'appeler l'API sur la même origine que le client.
 
+## Déploiement Cloudflare
+
+Le worker Cloudflare est configuré dans `wrangler.jsonc` et compilé par OpenNext : `npm run build` prépare les applications statiques et génère le bundle `.open-next`, puis `npx wrangler deploy` publie le worker. Les routes API `/api/*` lisent leur configuration dans l'environnement du worker ; ne commitez jamais les secrets dans `wrangler.jsonc` ou dans le dépôt.
+
+Configurez les secrets avec Wrangler avant le déploiement :
+
+```sh
+npx wrangler secret put MONGODB_URI
+npx wrangler secret put SESSION_SECRET
+npx wrangler secret put CRON_SECRET
+npx wrangler secret put ADMIN_SECRET
+```
+
+`SESSION_SECRET` doit contenir au moins 32 caractères. `MONGODB_DB`, `SESSION_COOKIE_DOMAIN` et les URL `NEXT_PUBLIC_*_URL` peuvent être définis comme variables d'environnement (`vars`) si nécessaire. En cas d'erreur API, consultez les logs du worker avec `npx wrangler tail` : les erreurs de configuration (variable manquante ou invalide) retournent un message explicite au lieu de l'erreur générique.
+
 ## Architecture multi-instances
 
 Chaque partie est identifiée par un `gameId` indépendant. Les salons, états du plateau, titres, enchères, chats et résultats sont stockés sous cet identifiant dans MongoDB; les requêtes de jeu utilisent toujours la même instance. Le navigateur conserve une adhésion distincte par partie, tandis que le patrimoine et les soldes restent propres à l'état de chaque partie.
