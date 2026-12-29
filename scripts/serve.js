@@ -45,17 +45,32 @@ const server = http.createServer((request, response) => {
   }
 
   fs.stat(filePath, (statError, stats) => {
+    if (!statError && stats.isDirectory()) {
+      const indexPath = path.join(filePath, "index.html");
+      fs.stat(indexPath, (indexError, indexStats) => {
+        if (indexError || !indexStats.isFile()) {
+          response.writeHead(404).end("Not found");
+          return;
+        }
+        serveFile(indexPath, response);
+      });
+      return;
+    }
     if (statError || !stats.isFile()) {
       response.writeHead(404).end("Not found");
       return;
     }
-    response.writeHead(200, {
-      "Content-Type": MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream",
-      "X-Content-Type-Options": "nosniff",
-    });
-    fs.createReadStream(filePath).pipe(response);
+    serveFile(filePath, response);
   });
 });
+
+function serveFile(filePath, response) {
+  response.writeHead(200, {
+    "Content-Type": MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+    "X-Content-Type-Options": "nosniff",
+  });
+  fs.createReadStream(filePath).pipe(response);
+}
 
 attachMultiplayer(server);
 

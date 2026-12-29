@@ -98,6 +98,7 @@ class EventBusClient {
     this.updateInFlight = false;
     this.pollTimer = null;
     this.lobbyPollTimer = null;
+    this.retryTimer = null;
     this.lastRevision = 0;
     this.seenChatIds = new Set();
   }
@@ -123,11 +124,19 @@ class EventBusClient {
     this.keepAlive = true;
     if (this.serverless) {
       if (!this.lobbyPollTimer) {
-        this.dispatch("connection", { connected: true });
-        this.lobbyPollTimer = setInterval(() => {
-          this.requestServerless("lobby:list").then((response) => this.dispatch("lobby:update", response))
-            .catch((error) => this.dispatch("connection-error", { message: error.message }));
-        }, 5000);
+        const pollLobby = () => {
+          this.requestServerless("lobby:list")
+            .then((response) => {
+              this.dispatch("connection", { connected: true });
+              this.dispatch("lobby:update", response);
+            })
+            .catch((error) => {
+              this.dispatch("connection", { connected: false });
+              this.dispatch("connection-error", { message: error.message });
+            });
+        };
+        this.lobbyPollTimer = setInterval(pollLobby, 5000);
+        pollLobby();
       }
       return Promise.resolve();
     }
@@ -491,10 +500,17 @@ class EventBusClient {
         this.acceptRevision(result);
       }
     }).catch((error) => {
-      this.dispatch("connection-error", { message: error.message });
+      if (this.queuedState === null) this.queuedState = state;
+      this.dispatch("connection-error", { message: `La sauvegarde de la partie a échoué : ${error.message}` });
+      if (!this.retryTimer) {
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          if (this.queuedState && !this.updateInFlight) this.flushState();
+        }, 5000);
+      }
     }).finally(() => {
       this.updateInFlight = false;
-      if (this.queuedState) this.flushState();
+      if (this.queuedState && !this.retryTimer) this.flushState();
     });
   }
 
@@ -504,6 +520,8 @@ class EventBusClient {
     this.queuedState = null;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     clearInterval(this.pollTimer);
     clearInterval(this.lobbyPollTimer);
     this.pollTimer = null;

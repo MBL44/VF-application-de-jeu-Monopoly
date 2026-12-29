@@ -154,12 +154,14 @@ function saveCases() {
   }
 }
 
-function showStatus(message) {
+function showStatus(message, success = false) {
   statusMessage.textContent = message;
+  statusMessage.classList.toggle("success", success);
 }
 
 function clearStatus() {
   statusMessage.textContent = "";
+  statusMessage.classList.remove("success");
 }
 
 function formatMoney(value) {
@@ -273,10 +275,14 @@ function addActivity(text) {
 }
 
 function recordTransaction(from, to, amount, description, metadata = {}) {
-  if (!state || from === to || !Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) return false;
+  if (!state) { showStatus("Aucune partie active."); return false; }
+  if (from === to) { showStatus("Choisissez deux comptes différents."); return false; }
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) { showStatus("Le montant doit être un entier positif valide."); return false; }
 
   const payer = from !== BANK_ID ? playerById(from) : null;
-  if (payer && payer.balance < amount) return false;
+  if (from !== BANK_ID && !payer) { showStatus("Le compte source est introuvable."); return false; }
+  if (to !== BANK_ID && !playerById(to)) { showStatus("Le compte destinataire est introuvable."); return false; }
+  if (payer && payer.balance < amount) { showStatus(`${payer.name} n'a pas assez de fonds (solde : ${formatMoney(payer.balance)}).`); return false; }
 
   const changes = {};
   if (from !== BANK_ID) changes[from] = -amount;
@@ -490,9 +496,22 @@ function renderBoard() {
   document.querySelector("#active-player-name").textContent = activePlayer.name;
   document.querySelector("#board-turn-label").textContent = `TOUR ${state.boardLog.length + state.history.length + 1}`;
   const sessionPlayer = state.gameId ? getMultiplayerSession(state.gameId)?.playerId : null;
-  document.querySelector("#roll-dice-button").disabled = isSpectatorGame(state.gameId) ||
-    Boolean(activePlayer.isBot) || state.status === "finished" ||
-    (Boolean(state.gameId) && activePlayer.id !== sessionPlayer);
+  const notMyTurn = Boolean(state.gameId) && activePlayer.id !== sessionPlayer;
+  const rollButton = document.querySelector("#roll-dice-button");
+  rollButton.disabled = isSpectatorGame(state.gameId) ||
+    Boolean(activePlayer.isBot) || state.status === "finished" || notMyTurn;
+  if (notMyTurn || isSpectatorGame(state.gameId) || activePlayer.isBot || state.status === "finished") {
+    const diceResult = document.querySelector("#dice-result");
+    if (notMyTurn) {
+      diceResult.textContent = `Ce n'est pas votre tour. ${activePlayer.name} doit lancer les dés.`;
+    } else if (isSpectatorGame(state.gameId)) {
+      diceResult.textContent = "Mode spectateur : les actions de jeu sont désactivées.";
+    } else if (activePlayer.isBot) {
+      diceResult.textContent = `${activePlayer.name} est un joueur automatique.`;
+    } else if (state.status === "finished") {
+      diceResult.textContent = "La partie est terminée.";
+    }
+  }
   renderBoardTiles();
   renderBoardPlayers();
 }
@@ -1050,7 +1069,7 @@ async function updateAdminInstance(gameId, action) {
 }
 
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-view]");
+  const target = event.target.closest("button[data-view], a[data-view]");
   if (target) {
     event.preventDefault();
     navigateTo(target.dataset.view);
@@ -1155,32 +1174,14 @@ transactionForm.addEventListener("submit", (event) => {
   const to = receiverSelect.value;
   const amount = Number(document.querySelector("#transaction-amount").value);
   const description = document.querySelector("#transaction-description").value.trim();
-  if (from === to) {
-    showStatus("Choisissez deux comptes différents.");
+  if (!from || !to) {
+    showStatus("Sélectionnez un compte source et un compte destinataire.");
     return;
-  }
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
-    showStatus("Saisissez un montant fictif positif valide.");
-    return;
-  }
-  if (from !== BANK_ID) {
-    const payer = playerById(from);
-    if (!payer) {
-      showStatus("Le compte source est introuvable.");
-      return;
-    }
-    if (payer.balance < amount) {
-      showStatus(`${payer.name} n'a pas assez de fonds pour cette opération.`);
-      return;
-    }
   }
   const didRecord = recordTransaction(from, to, amount, description);
-  if (!didRecord) {
-    showStatus("L'opération n'a pas pu être enregistrée.");
-    return;
-  }
+  if (!didRecord) return;
   transactionForm.reset();
-  clearStatus();
+  showStatus("Opération enregistrée.", true);
   renderAll();
 });
 
@@ -1379,3 +1380,7 @@ eventsBus.on("game:chat", (response) => {
   }
 });
 eventsBus.on("state-conflict", () => showStatus("Une modification concurrente a été reçue; l'état du serveur a été rechargé."));
+eventsBus.on("connection-error", (error) => {
+  if (!state?.gameId) return;
+  showStatus(error?.message || "Erreur de connexion au serveur.");
+});
