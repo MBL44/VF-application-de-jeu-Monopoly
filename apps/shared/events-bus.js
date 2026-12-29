@@ -96,6 +96,7 @@ class EventBusClient {
     this.queuedState = null;
     this.flushScheduled = false;
     this.updateInFlight = false;
+    this.retryTimer = null;
     this.pollTimer = null;
     this.lobbyPollTimer = null;
     this.lastRevision = 0;
@@ -152,6 +153,7 @@ class EventBusClient {
           this.resumeOnOpen = false;
           this.resumeContext();
         }
+        this.flushState();
         resolve();
       }, { once: true });
       socket.addEventListener("message", (event) => this.receive(event.data));
@@ -491,10 +493,21 @@ class EventBusClient {
         this.acceptRevision(result);
       }
     }).catch((error) => {
-      this.dispatch("connection-error", { message: error.message });
+      if (this.gameContext?.gameId === state.gameId && !this.gameContext.spectator) {
+        if (this.queuedState === null) this.queuedState = state;
+        if (!this.retryTimer) {
+          this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            this.flushState();
+          }, 5000);
+        }
+      }
+      this.dispatch("connection-error", {
+        message: `La sauvegarde de la partie a échoué : ${error.message}`,
+      });
     }).finally(() => {
       this.updateInFlight = false;
-      if (this.queuedState) this.flushState();
+      if (this.queuedState && !this.retryTimer) this.flushState();
     });
   }
 
@@ -504,6 +517,8 @@ class EventBusClient {
     this.queuedState = null;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     clearInterval(this.pollTimer);
     clearInterval(this.lobbyPollTimer);
     this.pollTimer = null;
