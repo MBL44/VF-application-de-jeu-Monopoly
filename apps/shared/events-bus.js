@@ -99,6 +99,7 @@ class EventBusClient {
     this.retryTimer = null;
     this.pollTimer = null;
     this.lobbyPollTimer = null;
+    this.retryTimer = null;
     this.lastRevision = 0;
     this.seenChatIds = new Set();
   }
@@ -124,11 +125,19 @@ class EventBusClient {
     this.keepAlive = true;
     if (this.serverless) {
       if (!this.lobbyPollTimer) {
-        this.dispatch("connection", { connected: true });
-        this.lobbyPollTimer = setInterval(() => {
-          this.requestServerless("lobby:list").then((response) => this.dispatch("lobby:update", response))
-            .catch((error) => this.dispatch("connection-error", { message: error.message }));
-        }, 5000);
+        const pollLobby = () => {
+          this.requestServerless("lobby:list")
+            .then((response) => {
+              this.dispatch("connection", { connected: true });
+              this.dispatch("lobby:update", response);
+            })
+            .catch((error) => {
+              this.dispatch("connection", { connected: false });
+              this.dispatch("connection-error", { message: error.message });
+            });
+        };
+        this.lobbyPollTimer = setInterval(pollLobby, 5000);
+        pollLobby();
       }
       return Promise.resolve();
     }
@@ -493,18 +502,14 @@ class EventBusClient {
         this.acceptRevision(result);
       }
     }).catch((error) => {
-      if (this.gameContext?.gameId === state.gameId && !this.gameContext.spectator) {
-        if (this.queuedState === null) this.queuedState = state;
-        if (!this.retryTimer) {
-          this.retryTimer = setTimeout(() => {
-            this.retryTimer = null;
-            this.flushState();
-          }, 5000);
-        }
+      if (this.queuedState === null) this.queuedState = state;
+      this.dispatch("connection-error", { message: `La sauvegarde de la partie a échoué : ${error.message}` });
+      if (!this.retryTimer) {
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          if (this.queuedState && !this.updateInFlight) this.flushState();
+        }, 5000);
       }
-      this.dispatch("connection-error", {
-        message: `La sauvegarde de la partie a échoué : ${error.message}`,
-      });
     }).finally(() => {
       this.updateInFlight = false;
       if (this.queuedState && !this.retryTimer) this.flushState();
