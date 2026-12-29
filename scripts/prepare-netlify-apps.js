@@ -46,6 +46,10 @@ function main() {
     path.join(repositoryRoot, "index.html"),
     path.join(publicDirectory, "index.html"),
   );
+  fs.copyFileSync(
+    path.join(repositoryRoot, "app.js"),
+    path.join(publicDirectory, "app.js"),
+  );
   fs.writeFileSync(
     path.join(appsDirectory, "shared", "config.js"),
     `window.CITADELLE_URLS = ${JSON.stringify({

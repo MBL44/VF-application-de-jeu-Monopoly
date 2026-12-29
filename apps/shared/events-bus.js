@@ -96,6 +96,7 @@ class EventBusClient {
     this.queuedState = null;
     this.flushScheduled = false;
     this.updateInFlight = false;
+    this.retryTimer = null;
     this.pollTimer = null;
     this.lobbyPollTimer = null;
     this.retryTimer = null;
@@ -161,6 +162,7 @@ class EventBusClient {
           this.resumeOnOpen = false;
           this.resumeContext();
         }
+        this.flushState();
         resolve();
       }, { once: true });
       socket.addEventListener("message", (event) => this.receive(event.data));

@@ -33,21 +33,22 @@ La synchronisation serverless utilise des requêtes HTTP de polling plutôt qu'u
 
 Le site Parties est un client statique qui relaie ses requêtes `/api/*` vers le backend Netlify indiqué par `NEXT_PUBLIC_PARTIES_API_URL`. Définissez cette variable avec l'URL HTTPS racine du site hébergeant les routes API avant son build. Ce proxy permet au navigateur d'appeler l'API sur la même origine que le client.
 
-## Déploiement Cloudflare Workers (pont MongoDB)
+## Déploiement Cloudflare
 
-Le pilote MongoDB natif ne peut pas ouvrir de connexions TCP/TLS depuis l'exécution Workers : sans contournement, toutes les routes `/api/*` y restent bloquées puis annulées par le runtime (« hung request », HTTP 500). Le dépôt fournit donc un pont HTTP :
+Le worker Cloudflare est configuré dans `wrangler.jsonc` et compilé par OpenNext : `npm run build` prépare les applications statiques et génère le bundle `.open-next`, puis `npx wrangler deploy` publie le worker. Les routes API `/api/*` lisent leur configuration dans l'environnement du worker ; ne commitez jamais les secrets dans `wrangler.jsonc` ou dans le dépôt.
 
-- `netlify/functions/db-bridge.mjs` — fonction Netlify (runtime Node 20, vrais sockets) qui exécute un sous-ensemble verrouillé du pilote (collections `rooms` et `sessions`; méthodes `find`, `findOne`, `insertOne`, `updateOne`, `deleteOne`) derrière un secret partagé `BRIDGE_SECRET`.
-- `lib/bridge-client.js` — client HTTP utilisé par `lib/mongodb.js` lorsque `BRIDGE_URL` est défini; il remplace le pilote natif, avec un délai d'attente de 10 s pour jamais bloquer un Worker.
+Configurez les secrets avec Wrangler avant le déploiement :
 
-Mise en place :
+```sh
+npx wrangler secret put MONGODB_URI
+npx wrangler secret put SESSION_SECRET
+npx wrangler secret put CRON_SECRET
+npx wrangler secret put ADMIN_SECRET
+```
 
-1. Déployez le site Netlify (il héberge l'application et la fonction `db-bridge`), avec `MONGODB_URI` et un `BRIDGE_SECRET` solide dans ses variables d'environnement.
-2. Récupérez l'URL de la fonction : `https://<site>.netlify.app/.netlify/functions/db-bridge`.
-3. Côté Cloudflare, définissez les secrets du Worker : `BRIDGE_URL` (URL ci-dessus) et `BRIDGE_SECRET` (même valeur que côté Netlify), par exemple avec `npx wrangler secret put BRIDGE_URL`.
-4. Redéployez le Worker (`npm run deploy`).
+Le Worker active `nodejs_compat_populate_process_env` afin que ces secrets et variables soient disponibles via `process.env` dans les routes API.
 
-Sans `BRIDGE_URL`, le comportement d'origine est conservé : le pilote MongoDB se connecte directement via `MONGODB_URI` (Netlify, local).
+`SESSION_SECRET` doit contenir au moins 32 caractères. `MONGODB_DB`, `SESSION_COOKIE_DOMAIN` et les URL `NEXT_PUBLIC_*_URL` peuvent être définis comme variables d'environnement (`vars`) si nécessaire. En cas d'erreur API, consultez les logs du worker avec `npx wrangler tail` : les erreurs de configuration (variable manquante ou invalide) retournent un message explicite au lieu de l'erreur générique.
 
 ## Architecture multi-instances
 

@@ -2,8 +2,7 @@ import {
   BANK_ID,
   connectGameEvents,
   currentPlayerId,
-  getScopedStorageKey,
-  isSpectatorGame,
+  scopedStorageKey,
   loadGame,
   money,
   playerName,
@@ -12,6 +11,7 @@ import {
   transact,
   TRAVEL_BOOKINGS_KEY,
 } from "../shared/game-state.js";
+import { isSpectatorGame } from "../shared/events-bus.js";
 
 const setupScreen = document.querySelector("#setup-screen");
 const gameScreen = document.querySelector("#game-screen");
@@ -494,7 +494,7 @@ document.querySelector("#undo").addEventListener("click", () => {
   let previousBookings = null;
   try {
     if (metadata.action === "travel-booking") {
-      const bookingKey = getScopedStorageKey(TRAVEL_BOOKINGS_KEY);
+      const bookingKey = scopedStorageKey(TRAVEL_BOOKINGS_KEY);
       previousBookings = localStorage.getItem(bookingKey);
       const savedBookings = previousBookings ? JSON.parse(previousBookings) : [];
       if (!Array.isArray(savedBookings)) throw new Error("Les réservations sauvegardées sont invalides.");
@@ -506,7 +506,7 @@ document.querySelector("#undo").addEventListener("click", () => {
   } catch (error) {
     if (previousBookings !== null) {
       try {
-        localStorage.setItem(getScopedStorageKey(TRAVEL_BOOKINGS_KEY), previousBookings);
+        localStorage.setItem(scopedStorageKey(TRAVEL_BOOKINGS_KEY), previousBookings);
       } catch (restoreError) {
         showMessage(`L'annulation a échoué (${error.message}) et la réservation n'a pas pu être restaurée (${restoreError.message}).`);
         return;
