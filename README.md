@@ -46,6 +46,8 @@ npx wrangler secret put CRON_SECRET
 npx wrangler secret put ADMIN_SECRET
 ```
 
+Le Worker active `nodejs_compat_populate_process_env` afin que ces secrets et variables soient disponibles via `process.env` dans les routes API.
+
 `SESSION_SECRET` doit contenir au moins 32 caractères. `MONGODB_DB`, `SESSION_COOKIE_DOMAIN` et les URL `NEXT_PUBLIC_*_URL` peuvent être définis comme variables d'environnement (`vars`) si nécessaire. En cas d'erreur API, consultez les logs du worker avec `npx wrangler tail` : les erreurs de configuration (variable manquante ou invalide) retournent un message explicite au lieu de l'erreur générique.
 
 ## Architecture multi-instances
