@@ -1,6 +1,9 @@
 export const metadata = {
   title: "CITADELLE · Hub",
   description: "Applications de jeu CITADELLE.",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({ children }) {

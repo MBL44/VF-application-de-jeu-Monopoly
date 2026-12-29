@@ -38,6 +38,7 @@ const server = http.createServer((request, response) => {
   }
 
   if (pathname === "/" && selectedApp) pathname = `/${APP_PATHS[selectedApp]}`;
+  if (pathname === "/favicon.svg") pathname = "/public/favicon.svg";
   const filePath = path.resolve(ROOT, `.${pathname}`);
   if (!filePath.startsWith(`${ROOT}${path.sep}`) && filePath !== ROOT) {
     response.writeHead(403).end("Forbidden");
