@@ -5,12 +5,45 @@
 //
 // Sécurité : secret partagé (BRIDGE_SECRET), collections et méthodes en
 // liste blanche, aucune requête arbitraire ni code dynamiquement évalué.
+// Limiteur de débit : max AUTH_MAX_ATTEMPTS échecs d'authentification par
+// fenêtre de AUTH_WINDOW_MS ms, par IP cliente.
 
 import { timingSafeEqual } from "node:crypto";
 
 const ALLOWED_COLLECTIONS = new Set(["rooms", "sessions"]);
 const ALLOWED_METHODS = new Set(["find", "findOne", "insertOne", "updateOne", "deleteOne"]);
 const ALLOWED_OPTION_KEYS = new Set(["projection", "upsert", "arrayFilters"]);
+
+const MIN_SECRET_LENGTH = 32; // long aléatoire requis pour éviter le bruteforce hors-ligne
+const AUTH_MAX_ATTEMPTS = 10; // échecs d'auth autorisés par fenêtre
+const AUTH_WINDOW_MS = 60_000; // 1 minute
+
+// Map<ip, { count: number, resetAt: number }> — en mémoire, suffisant pour
+// une seule instance Netlify ; à remplacer par un store partagé si scaling.
+const authAttempts = new Map();
+
+function getClientIp(request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const entry = authAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    authAttempts.set(ip, { count: 1, resetAt: now + AUTH_WINDOW_MS });
+    // Purger les entrées expirées pour éviter une fuite mémoire.
+    for (const [key, val] of authAttempts) {
+      if (now > val.resetAt) authAttempts.delete(key);
+    }
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > AUTH_MAX_ATTEMPTS;
+}
 
 let clientPromise = null;
 
@@ -66,9 +99,25 @@ export default async function handler(request) {
   if (request.method !== "POST") {
     return Response.json({ error: "Méthode non autorisée." }, { status: 405, headers: { allow: "POST" } });
   }
-  if (!process.env.BRIDGE_SECRET) {
+
+  const secret = process.env.BRIDGE_SECRET;
+  if (!secret) {
     return Response.json({ error: "Pont non configuré (BRIDGE_SECRET manquant)." }, { status: 503 });
   }
+  if (secret.length < MIN_SECRET_LENGTH) {
+    return Response.json({
+      error: `BRIDGE_SECRET trop court (min. ${MIN_SECRET_LENGTH} caractères). Générer un secret aléatoire long.`,
+    }, { status: 503 });
+  }
+
+  const ip = getClientIp(request);
+  if (isRateLimited(ip)) {
+    return Response.json({ error: "Trop de tentatives. Réessayez plus tard." }, {
+      status: 429,
+      headers: { "retry-after": String(Math.ceil(AUTH_WINDOW_MS / 1000)) },
+    });
+  }
+
   if (!authorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
