@@ -10,6 +10,7 @@ const countSelect = document.querySelector("#installment-count");
 const countField = document.querySelector("#installment-count-field");
 const confirmInput = document.querySelector("#confirm-fictive");
 const submitButton = document.querySelector("#confirm-payment");
+const walletButton = document.querySelector("#wallet-payment");
 const message = document.querySelector("#message");
 const receipt = document.querySelector("#receipt");
 const receiptDetails = document.querySelector("#receipt-details");
@@ -123,7 +124,9 @@ function currentPayment() {
 
 function updateSubmitState() {
   const payment = currentPayment();
-  submitButton.disabled = !payment || payment.due > payment.player.balance || !confirmInput.checked;
+  const disabled = !payment || payment.due > payment.player.balance || !confirmInput.checked;
+  submitButton.disabled = disabled;
+  walletButton.disabled = disabled;
 }
 
 function renderSummary() {
@@ -139,6 +142,7 @@ function renderSummary() {
   document.querySelector("#secure-total-price").textContent = payment ? money(payment.property.price) : money(0);
   document.querySelector("#secure-amount-paid").textContent = payment ? money(payment.paid) : money(0);
   document.querySelector("#secure-amount-remaining").textContent = payment ? money(payment.remaining) : money(0);
+  document.querySelector("#secure-wallet-balance").textContent = payment ? money(payment.player.balance) : money(0);
   document.querySelector("#secure-amount-due").textContent = payment ? money(payment.due) : money(0);
   const note = document.querySelector("#payment-note");
   if (!payment) {
@@ -178,20 +182,20 @@ function addReceiptRow(label, value) {
   receiptDetails.append(row);
 }
 
-function showReceipt(payment, reference, installmentNumber = null, totalInstallments = null) {
+function showReceipt(payment, reference, installmentNumber = null, totalInstallments = null, paymentMethod = "account") {
   receiptDetails.replaceChildren();
   addReceiptRow("Propriété", payment.property.name);
   addReceiptRow("Joueur", payment.player.name);
   addReceiptRow("Montant", money(payment.due));
   addReceiptRow("Mode", payment.mode === "installments" ? "Paiement échelonné" : "Comptant");
+  addReceiptRow("Moyen", paymentMethod === "wallet" ? "Wallet fictif" : "Compte joueur");
   if (installmentNumber && totalInstallments) addReceiptRow("Échéance", `${installmentNumber}/${totalInstallments}`);
   addReceiptRow("Nouveau solde", money(payment.player.balance - payment.due));
   addReceiptRow("Référence", reference);
   receipt.hidden = false;
 }
 
-function payForProperty(event) {
-  event.preventDefault();
+function processPayment(method) {
   hideReceipt();
   if (!confirmInput.checked) {
     showMessage("Confirmez qu'il s'agit d'un paiement fictif de jeu.");
@@ -207,6 +211,9 @@ function payForProperty(event) {
     return;
   }
 
+  const paymentMethod = method === "wallet" ? "wallet" : "account";
+  const label = paymentMethod === "wallet" ? "Wallet fictif" : "Compte joueur";
+  const descriptionPrefix = paymentMethod === "wallet" ? "CITADELLE Pay · Wallet ·" : "CITADELLE Pay ·";
   const date = new Date().toISOString();
   if (!payment.plan && payment.mode === "full") {
     try {
@@ -215,13 +222,13 @@ function payForProperty(event) {
         payment.player.id,
         BANK_ID,
         payment.property.price,
-        `CITADELLE Pay · ${payment.property.name}`,
-        { action: "property-purchase", propertyId: payment.property.id, paymentSource: "citadelle-pay" },
+        `${descriptionPrefix} ${payment.property.name}`,
+        { action: "property-purchase", propertyId: payment.property.id, paymentSource: "citadelle-pay", paymentMethod },
         (updatedGame) => { updatedGame.owners[payment.property.id] = payment.player.id; },
       );
-      showMessage(`Paiement fictif confirmé. ${payment.property.name} appartient à ${payment.player.name}.`, true);
+      showMessage(`Paiement fictif confirmé par ${label.toLowerCase()}. ${payment.property.name} appartient à ${payment.player.name}.`, true);
       render();
-      showReceipt(payment, `Achat comptant · ${payment.property.name}`);
+      showReceipt(payment, `Achat comptant · ${payment.property.name}`, null, null, paymentMethod);
     } catch (error) {
       showMessage(error.message);
     }
@@ -250,11 +257,12 @@ function payForProperty(event) {
       payment.player.id,
       BANK_ID,
       payment.due,
-      `CITADELLE Pay · ${payment.property.name} · échéance ${installmentNumber}/${nextPlan.schedule.length}`,
+      `${descriptionPrefix} ${payment.property.name} · échéance ${installmentNumber}/${nextPlan.schedule.length}`,
       {
         action: "property-installment",
         propertyId: payment.property.id,
         paymentSource: "citadelle-pay",
+        paymentMethod,
         previousPlan,
         previousOwner,
       },
@@ -269,15 +277,25 @@ function payForProperty(event) {
     );
     showMessage(
       completed
-        ? `Dernière échéance fictive réglée. ${payment.property.name} appartient maintenant à ${payment.player.name}.`
-        : `Échéance ${installmentNumber} fictive réglée. ${money(nextPlan.total - nextPlan.payments.reduce((sum, part) => sum + part.amount, 0))} restent à payer.`,
+        ? `Dernière échéance fictive réglée par ${label.toLowerCase()}. ${payment.property.name} appartient maintenant à ${payment.player.name}.`
+        : `Échéance ${installmentNumber} fictive réglée par ${label.toLowerCase()}. ${money(nextPlan.total - nextPlan.payments.reduce((sum, part) => sum + part.amount, 0))} restent à payer.`,
       true,
     );
     render();
-    showReceipt(payment, `Échéance ${installmentNumber}/${nextPlan.schedule.length} · ${payment.property.name}`, installmentNumber, nextPlan.schedule.length);
+    showReceipt(payment, `Échéance ${installmentNumber}/${nextPlan.schedule.length} · ${payment.property.name}`, installmentNumber, nextPlan.schedule.length, paymentMethod);
   } catch (error) {
     showMessage(error.message);
   }
+}
+
+function payForProperty(event) {
+  event.preventDefault();
+  processPayment("account");
+}
+
+function payWithWallet(event) {
+  event.preventDefault();
+  processPayment("wallet");
 }
 
 try {
@@ -311,3 +329,4 @@ countSelect.addEventListener("change", () => {
 });
 confirmInput.addEventListener("change", updateSubmitState);
 document.querySelector("#secure-payment-form").addEventListener("submit", payForProperty);
+walletButton.addEventListener("click", payWithWallet);
