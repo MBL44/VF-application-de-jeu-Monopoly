@@ -5,6 +5,24 @@ function operationError(message) {
   return Object.assign(new Error(message), { status: 400 });
 }
 
+export function takeUndoBatch(state) {
+  if (!state?.history?.length) return null;
+  const last = state.history.at(-1);
+  const group = last.metadata?.undoGroup;
+  const batch = [];
+  if (!group) {
+    batch.push(last);
+  } else {
+    for (let index = state.history.length - 1; index >= 0; index -= 1) {
+      if (state.history[index].metadata?.undoGroup !== group) break;
+      batch.unshift(state.history[index]);
+    }
+  }
+  const removed = state.history.splice(state.history.length - batch.length, batch.length).reverse();
+  const primary = removed.find((transaction) => transaction.metadata?.action === "property-trade") || removed[0];
+  return { transactions: removed, metadata: primary.metadata || {} };
+}
+
 export function applyBankTransfer(state, {
   from,
   to,
