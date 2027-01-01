@@ -2,9 +2,10 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from db.accessors import wallet as store
 from db.models.wallet import LoyaltyCard, Payment, PaymentCard
@@ -124,6 +125,15 @@ async def create_payment(data: PaymentCreate, request: Request) -> PaymentOut:
     owner_id = request.state.owner_id
     existing = await store.get_payment_by_idempotency(owner_id, data.idempotency_key)
     if existing is not None:
+        if (
+            existing.payment_card_id != data.payment_card_id
+            or existing.amount_cents != data.amount_cents
+            or existing.currency != data.currency.upper()
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency key already used for a different payment",
+            )
         return PaymentOut.model_validate(existing)
     card = await store.get_payment_card(owner_id, data.payment_card_id)
     if card is None:
@@ -163,6 +173,15 @@ async def create_payment(data: PaymentCreate, request: Request) -> PaymentOut:
     if payment is None:
         raise HTTPException(status_code=404, detail="Payment not found")
     return PaymentOut.model_validate(payment)
+
+
+@router.get("/payments")
+async def list_payments(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[PaymentOut]:
+    payments = await store.list_payments(request.state.owner_id, limit)
+    return [PaymentOut.model_validate(payment) for payment in payments]
 
 
 @router.get("/payments/{payment_id}")

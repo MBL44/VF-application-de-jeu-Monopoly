@@ -64,6 +64,20 @@ def test_list_payment_cards(client: TestClient, monkeypatch: pytest.MonkeyPatch)
     assert response.json()[0]["last4"] == "1234"
 
 
+def test_list_payments(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    payment = make_payment(make_card())
+
+    async def fake_list(owner_id: str, limit: int) -> list[Payment]:
+        assert owner_id == "user-1"
+        assert limit == 10
+        return [payment]
+
+    monkeypatch.setattr(store, "list_payments", fake_list)
+    response = client.get("/api/v1/wallet/payments?limit=10")
+    assert response.status_code == 200
+    assert response.json()[0]["id"] == str(payment.id)
+
+
 def test_create_payment_card(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     card = make_card()
 
@@ -143,6 +157,28 @@ def test_payment_idempotency_returns_existing(
     )
     assert response.status_code == 202
     assert response.json()["status"] == "succeeded"
+
+
+def test_payment_idempotency_rejects_different_payload(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = make_card()
+    payment = make_payment(card)
+
+    async def fake_existing(owner_id: str, key: str) -> Payment:
+        return payment
+
+    monkeypatch.setattr(store, "get_payment_by_idempotency", fake_existing)
+    response = client.post(
+        "/api/v1/wallet/payments",
+        json={
+            "payment_card_id": str(card.id),
+            "amount_cents": 2000,
+            "currency": "EUR",
+            "idempotency_key": "test-key-1234",
+        },
+    )
+    assert response.status_code == 409
 
 
 def test_payment_success(

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetApiV1WalletLoyaltyCardsData, GetApiV1WalletLoyaltyCardsResponses, GetApiV1WalletPaymentCardsData, GetApiV1WalletPaymentCardsResponses, GetApiV1WalletPaymentsPaymentIdData, GetApiV1WalletPaymentsPaymentIdErrors, GetApiV1WalletPaymentsPaymentIdResponses, HealthData, HealthResponses, PostApiV1WalletLoyaltyCardsData, PostApiV1WalletLoyaltyCardsErrors, PostApiV1WalletLoyaltyCardsResponses, PostApiV1WalletPaymentCardsData, PostApiV1WalletPaymentCardsErrors, PostApiV1WalletPaymentCardsResponses, PostApiV1WalletPaymentsData, PostApiV1WalletPaymentsErrors, PostApiV1WalletPaymentsResponses } from './types.gen';
+import type { GetApiV1WalletLoyaltyCardsData, GetApiV1WalletLoyaltyCardsResponses, GetApiV1WalletPaymentCardsData, GetApiV1WalletPaymentCardsResponses, GetApiV1WalletPaymentsData, GetApiV1WalletPaymentsErrors, GetApiV1WalletPaymentsPaymentIdData, GetApiV1WalletPaymentsPaymentIdErrors, GetApiV1WalletPaymentsPaymentIdResponses, GetApiV1WalletPaymentsResponses, HealthData, HealthResponses, PostApiV1WalletLoyaltyCardsData, PostApiV1WalletLoyaltyCardsErrors, PostApiV1WalletLoyaltyCardsResponses, PostApiV1WalletPaymentCardsData, PostApiV1WalletPaymentCardsErrors, PostApiV1WalletPaymentCardsResponses, PostApiV1WalletPaymentsData, PostApiV1WalletPaymentsErrors, PostApiV1WalletPaymentsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -59,6 +59,11 @@ export const postApiV1WalletPaymentCards = <ThrowOnError extends boolean = false
         ...options.headers
     }
 });
+
+/**
+ * List Payments
+ */
+export const getApiV1WalletPayments = <ThrowOnError extends boolean = false>(options?: Options<GetApiV1WalletPaymentsData, ThrowOnError>): RequestResult<GetApiV1WalletPaymentsResponses, GetApiV1WalletPaymentsErrors, ThrowOnError> => (options?.client ?? client).get<GetApiV1WalletPaymentsResponses, GetApiV1WalletPaymentsErrors, ThrowOnError>({ url: '/api/v1/wallet/payments', ...options });
 
 /**
  * Create Payment

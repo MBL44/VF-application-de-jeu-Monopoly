@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from sqlalchemy import column, desc
 from db.engine import get_session_maker
 from db.models.wallet import LoyaltyCard, Payment, PaymentCard, utc_now
 from sqlmodel import select
@@ -8,7 +9,7 @@ from sqlmodel import select
 async def list_payment_cards(owner_id: str) -> list[PaymentCard]:
     async with get_session_maker()() as session:
         result = await session.execute(
-            select(PaymentCard).where(PaymentCard.owner_id == owner_id).order_by(PaymentCard.created_at)
+            select(PaymentCard).where(PaymentCard.owner_id == owner_id).order_by(column("created_at"))
         )
         return list(result.scalars().all())
 
@@ -32,7 +33,7 @@ async def get_payment_card(owner_id: str, card_id: UUID) -> PaymentCard | None:
 async def list_loyalty_cards(owner_id: str) -> list[LoyaltyCard]:
     async with get_session_maker()() as session:
         result = await session.execute(
-            select(LoyaltyCard).where(LoyaltyCard.owner_id == owner_id).order_by(LoyaltyCard.created_at)
+            select(LoyaltyCard).where(LoyaltyCard.owner_id == owner_id).order_by(column("created_at"))
         )
         return list(result.scalars().all())
 
@@ -51,6 +52,17 @@ async def get_payment(owner_id: str, payment_id: UUID) -> Payment | None:
             select(Payment).where(Payment.owner_id == owner_id, Payment.id == payment_id)
         )
         return result.scalar_one_or_none()
+
+
+async def list_payments(owner_id: str, limit: int) -> list[Payment]:
+    async with get_session_maker()() as session:
+        result = await session.execute(
+            select(Payment)
+            .where(Payment.owner_id == owner_id)
+            .order_by(desc(column("created_at")))
+            .limit(limit)
+        )
+        return list(result.scalars().all())
 
 
 async def get_payment_by_idempotency(owner_id: str, idempotency_key: str) -> Payment | None:
