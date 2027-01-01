@@ -9,6 +9,7 @@ import {
   isSpectatorGame,
   writeGameState,
 } from "./apps/shared/events-bus.js";
+import { completeTurn, gameFeatures, hasLoyaltyDiscount, propertyPriceForPlayer } from "./apps/shared/loyalty.mjs";
 
 const STORAGE_KEY = GAME_STORAGE_KEY;
 const CASES_STORAGE_KEY = "citadelle-authority-cases-v1";
@@ -115,6 +116,10 @@ function loadGame() {
     parsed.tradeOffers = Array.isArray(parsed.tradeOffers) ? parsed.tradeOffers : [];
     parsed.boardLog = Array.isArray(parsed.boardLog) ? parsed.boardLog : [];
     parsed.turnNumber = Number.isSafeInteger(parsed.turnNumber) ? parsed.turnNumber : parsed.boardLog.length;
+    parsed.features = gameFeatures(parsed);
+    parsed.players.forEach((player) => {
+      if (!Number.isSafeInteger(player.turnsCompleted)) player.turnsCompleted = 0;
+    });
     return parsed;
   } catch (error) {
     statusMessage.textContent = `Impossible de lire la partie sauvegardée : ${error.message}`;
@@ -614,6 +619,7 @@ function rollDice() {
   }
 
   if (sentToJail || first !== second) {
+    completeTurn(state, player.id);
     state.activePlayer = (state.activePlayer + 1) % state.players.length;
     state.turnNumber = (Number(state.turnNumber) || 0) + 1;
   }
@@ -649,6 +655,18 @@ function propertyBuildingCount() {
 
 function renderProperties() {
   const empty = document.querySelector("#properties-empty");
+  const features = gameFeatures(state);
+  const optionsDisabled = !state || isSpectatorGame(state?.gameId);
+  const housesInput = document.querySelector("#houses-enabled");
+  const hotelsInput = document.querySelector("#hotels-enabled");
+  housesInput.checked = features.houses;
+  hotelsInput.checked = features.hotels;
+  housesInput.disabled = optionsDisabled;
+  hotelsInput.disabled = optionsDisabled;
+  const loyaltyPlayer = state ? activePlayer() : null;
+  document.querySelector("#property-loyalty-note").textContent = loyaltyPlayer && hasLoyaltyDiscount(loyaltyPlayer)
+    ? `Fidélité active pour ${loyaltyPlayer.name} : 10 % de remise sur les propriétés.`
+    : "La remise de 10 % s’active après le premier tour joué.";
   if (!state) {
     document.querySelector("#owned-property-count").textContent = "0";
     document.querySelector("#property-value-total").textContent = "0 M";
@@ -669,6 +687,8 @@ function renderProperties() {
     const ownerId = owners[property.id];
     const owner = playerById(ownerId);
     const building = buildings[property.id] || { houses: 0, hotel: false };
+    const pricing = propertyPriceForPlayer(property, owner ? null : activePlayer());
+    const buildingFeatureEnabled = building.hotel ? false : building.houses >= 4 ? features.hotels : features.houses;
     if (owner) {
       ownedCount += 1;
       ownedValue += property.price;
@@ -696,7 +716,7 @@ function renderProperties() {
     const details = document.createElement("div");
     details.className = "property-details";
     const price = document.createElement("span");
-    price.innerHTML = `<span>Prix</span><strong>${formatMoney(property.price)}</strong>`;
+    price.innerHTML = `<span>${pricing.discount ? "Prix fidélité" : "Prix"}</span><strong>${formatMoney(pricing.price)}</strong>`;
     const buildingLabel = document.createElement("span");
     buildingLabel.innerHTML = `<span>Constructions</span><strong>${!isStreet(property) ? "Sans construction" : building.hotel ? "1 hôtel" : `${building.houses} maison${building.houses > 1 ? "s" : ""}`}</strong>`;
     details.append(price, buildingLabel);
@@ -711,10 +731,10 @@ function renderProperties() {
         action.disabled = true;
       } else {
         action.dataset.propertyAction = "buy";
-        action.innerHTML = `Acheter <span>${formatMoney(property.price)}</span>`;
+        action.innerHTML = `Acheter <span>${formatMoney(pricing.price)}</span>`;
         if (state.gameId && activePlayer().id !== getMultiplayerSession(state.gameId)?.playerId) action.disabled = true;
       }
-    } else if (owner.id === activePlayer().id && isStreet(property) && propertyGroupOwned(property) && !building.hotel) {
+    } else if (owner.id === activePlayer().id && isStreet(property) && propertyGroupOwned(property) && !building.hotel && buildingFeatureEnabled) {
       const group = PROPERTIES.filter((item) => item.group === property.group);
       const levels = group.map((item) => {
         const current = buildings[item.id] || { houses: 0, hotel: false };
@@ -732,6 +752,9 @@ function renderProperties() {
         action.textContent = building.houses === 4 ? "Équilibrez le groupe" : "Construisez sur les autres rues";
         action.disabled = true;
       }
+    } else if (owner.id === activePlayer().id && isStreet(property) && propertyGroupOwned(property) && !building.hotel) {
+      action.textContent = building.houses >= 4 ? "Activez les hôtels pour construire" : "Activez les maisons pour construire";
+      action.disabled = true;
     } else if (owner.id === activePlayer().id && isStreet(property) && !propertyGroupOwned(property)) {
       action.textContent = "Complétez le groupe";
       action.disabled = true;
@@ -767,13 +790,15 @@ function purchaseProperty(propertyId) {
     showStatus("Seul le joueur actif peut acheter une propriété pendant son tour.");
     return;
   }
-  if (player.balance < property.price) {
+  const pricing = propertyPriceForPlayer(property, player);
+  if (player.balance < pricing.price) {
     showStatus(`${player.name} n'a pas assez de fonds de jeu pour cet achat.`);
     return;
   }
-  recordTransaction(player.id, BANK_ID, property.price, `Achat · ${property.name}`, {
+  recordTransaction(player.id, BANK_ID, pricing.price, `Achat · ${property.name}`, {
     action: "property-purchase",
     propertyId,
+    loyaltyDiscount: pricing.discount,
   });
   state.owners[propertyId] = player.id;
   saveGame();
@@ -788,6 +813,12 @@ function buildProperty(propertyId) {
   const building = state.buildings[propertyId] || { houses: 0, hotel: false };
   const previousBuilding = state.buildings[propertyId] ? { ...state.buildings[propertyId] } : { houses: 0, hotel: false };
   if (building.hotel) return;
+  const features = gameFeatures(state);
+  const buildingFeatureEnabled = building.houses >= 4 ? features.hotels : features.houses;
+  if (!buildingFeatureEnabled) {
+    showStatus(building.houses >= 4 ? "Activez les hôtels pour construire." : "Activez les maisons pour construire.");
+    return;
+  }
   const player = activePlayer();
   if (player.balance < property.houseCost) {
     showStatus(`${player.name} n'a pas assez de fonds de jeu pour construire.`);
@@ -914,7 +945,7 @@ function renderAuthority() {
 
 function renderPay() {
   const playerSelect = document.querySelector("#pay-player");
-  const selectedPlayer = playerSelect.value;
+  const selectedPlayerId = playerSelect.value;
   playerSelect.replaceChildren();
   if (!state) {
     playerSelect.add(new Option("Créez d'abord une partie", ""));
@@ -924,16 +955,19 @@ function renderPay() {
     playerSelect.disabled = Boolean(state.gameId);
     state.players.filter((player) => !state.gameId || (sessionPlayer && player.id === sessionPlayer))
       .forEach((player) => playerSelect.add(new Option(`${player.name} · ${formatMoney(player.balance)}`, player.id)));
-    if (state.players.some((player) => player.id === selectedPlayer)) playerSelect.value = selectedPlayer;
+    if (state.players.some((player) => player.id === selectedPlayerId)) playerSelect.value = selectedPlayerId;
     else playerSelect.value = sessionPlayer || activePlayer().id;
   }
 
+  const selectedPlayer = state ? playerById(playerSelect.value) : null;
   const selectedItem = payItemSelect.value;
   payItemSelect.replaceChildren();
   payItemSelect.add(new Option("Choisir un achat fictif", ""));
   PROPERTIES.forEach((property) => {
     if (!state || (!state.owners[property.id] && !state.installments?.[property.id])) {
-      payItemSelect.add(new Option(`${property.name} · ${formatMoney(property.price)}`, `property:${property.id}`));
+      const pricing = propertyPriceForPlayer(property, selectedPlayer);
+      const loyaltyLabel = pricing.discount ? " · fidélité -10 %" : "";
+      payItemSelect.add(new Option(`${property.name} · ${formatMoney(pricing.price)}${loyaltyLabel}`, `property:${property.id}`));
     }
   });
   TRAVEL_OFFERS.forEach((offer) => payItemSelect.add(new Option(`${offer.title} · ${formatMoney(offer.price)}`, `travel:${offer.id}`)));
@@ -941,11 +975,13 @@ function renderPay() {
   updatePayTotal();
 }
 
-function payItemDetails(value) {
+function payItemDetails(value, player = null) {
   const [type, id] = value.split(":");
   if (type === "property") {
     const property = PROPERTIES.find((item) => item.id === id);
-    return property ? { type, id, label: property.name, price: property.price } : null;
+    if (!property) return null;
+    const pricing = propertyPriceForPlayer(property, player);
+    return { type, id, label: property.name, price: pricing.price, basePrice: pricing.basePrice, discount: pricing.discount };
   }
   if (type === "travel") {
     const offer = TRAVEL_OFFERS.find((item) => item.id === id);
@@ -955,7 +991,8 @@ function payItemDetails(value) {
 }
 
 function updatePayTotal() {
-  const item = payItemDetails(payItemSelect.value);
+  const player = state ? playerById(document.querySelector("#pay-player").value) : null;
+  const item = payItemDetails(payItemSelect.value, player);
   document.querySelector("#pay-total").textContent = item ? formatMoney(item.price) : "0 M";
 }
 
@@ -1146,7 +1183,7 @@ setupForm.addEventListener("submit", (event) => {
   }
 
   state = {
-    players: names.map((name) => ({ id: crypto.randomUUID(), name, balance: startingBalance })),
+    players: names.map((name) => ({ id: crypto.randomUUID(), name, balance: startingBalance, turnsCompleted: 0 })),
     history: [],
     positions: {},
     activePlayer: 0,
@@ -1154,6 +1191,7 @@ setupForm.addEventListener("submit", (event) => {
     doubles: {},
     owners: {},
     buildings: {},
+    features: { houses: false, hotels: false },
     mortgages: {},
     installments: {},
     tradeOffers: [],
@@ -1255,6 +1293,16 @@ propertiesList.addEventListener("click", (event) => {
   else if (button.dataset.propertyAction === "build") buildProperty(button.dataset.propertyId);
 });
 
+[["#houses-enabled", "houses"], ["#hotels-enabled", "hotels"]].forEach(([selector, feature]) => {
+  document.querySelector(selector).addEventListener("change", (event) => {
+    if (!state || isSpectatorGame(state.gameId)) return;
+    state.features = { ...gameFeatures(state), [feature]: event.target.checked };
+    saveGame();
+    clearStatus();
+    renderAll();
+  });
+});
+
 document.querySelector("#travel-list").addEventListener("click", (event) => {
   const button = event.target.closest("[data-travel-id]");
   if (!button) return;
@@ -1266,6 +1314,7 @@ document.querySelector("#travel-list").addEventListener("click", (event) => {
 });
 
 payItemSelect.addEventListener("change", updatePayTotal);
+document.querySelector("#pay-player").addEventListener("change", renderPay);
 
 document.querySelector("#pay-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -1274,8 +1323,8 @@ document.querySelector("#pay-form").addEventListener("submit", (event) => {
     return;
   }
   const playerId = document.querySelector("#pay-player").value;
-  const item = payItemDetails(payItemSelect.value);
   const player = playerById(playerId);
+  const item = payItemDetails(payItemSelect.value, player);
   if (!player || !item) {
     showStatus("Choisissez un compte joueur et un achat fictif.");
     return;
@@ -1292,10 +1341,12 @@ document.querySelector("#pay-form").addEventListener("submit", (event) => {
     showStatus("Cette propriété n'est plus disponible pour un paiement comptant.");
     return;
   }
-  recordTransaction(player.id, BANK_ID, item.price, `CITADELLE Pay · ${item.label}`);
+  const metadata = item.type === "property"
+    ? { action: "property-purchase", propertyId: item.id, loyaltyDiscount: item.discount || 0 }
+    : {};
+  recordTransaction(player.id, BANK_ID, item.price, `CITADELLE Pay · ${item.label}`, metadata);
   if (item.type === "property") {
     state.owners[item.id] = player.id;
-    state.history[state.history.length - 1].metadata = { action: "property-purchase", propertyId: item.id };
   }
   saveGame();
   clearStatus();

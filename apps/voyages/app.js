@@ -11,6 +11,7 @@ import {
   transact,
 } from "../shared/game-state.js";
 import { PROPERTIES } from "../shared/properties.js";
+import { gameFeatures, hasLoyaltyDiscount, propertyPriceForPlayer } from "../shared/loyalty.mjs";
 
 const TRAVEL_OFFERS = [
   { id: "escale-paris", title: "Escapade parisienne", place: "Paris, France", nights: 2, price: 180, tag: "Séjour citadin" },
@@ -181,6 +182,15 @@ function stockCounts() {
 function renderProperties() {
   const list = document.querySelector("#property-list");
   list.replaceChildren();
+  const features = gameFeatures(game);
+  const optionsDisabled = !game || isSpectatorGame(game?.gameId);
+  const housesInput = document.querySelector("#houses-enabled");
+  const hotelsInput = document.querySelector("#hotels-enabled");
+  housesInput.checked = features.houses;
+  hotelsInput.checked = features.hotels;
+  housesInput.disabled = optionsDisabled;
+  hotelsInput.disabled = optionsDisabled;
+  document.querySelector("#property-loyalty-note").textContent = "La remise de 10 % s’active après le premier tour joué.";
   if (!game) {
     document.querySelector("#houses-stock").textContent = "32";
     document.querySelector("#hotels-stock").textContent = "12";
@@ -191,12 +201,16 @@ function renderProperties() {
     return;
   }
   const activePlayer = selectedPropertyPlayer();
+  if (hasLoyaltyDiscount(activePlayer)) {
+    document.querySelector("#property-loyalty-note").textContent = `Fidélité active pour ${activePlayer.name} : 10 % de remise sur les propriétés.`;
+  }
   let owned = 0;
   PROPERTIES.forEach((property) => {
     const ownerId = game.owners[property.id];
     const owner = playerById(ownerId);
     const installment = game.installments[property.id];
     const building = buildingFor(property.id);
+    const pricing = propertyPriceForPlayer(property, owner ? null : activePlayer);
     const card = document.createElement("article");
     card.className = "voyage-property-card panel";
     const strip = document.createElement("span");
@@ -210,14 +224,14 @@ function renderProperties() {
     const mortgageLabel = game.mortgages[property.id] ? " · Hypothéquée" : "";
     meta.textContent = `${property.group} · ${owner ? `Propriétaire : ${owner.name}` : installment ? `Paiement en cours par ${playerById(installment.playerId)?.name || "un joueur"}` : "Disponible"} · ${buildingLabel}${mortgageLabel}`;
     const rent = document.createElement("small");
-    rent.textContent = `Prix ${money(property.price)} · Loyer ${propertyRentLabel(property)}`;
+    rent.textContent = `Prix ${money(pricing.price)}${pricing.discount ? " · fidélité -10 %" : ""} · Loyer ${propertyRentLabel(property)}`;
     content.append(name, meta, rent);
     const actions = document.createElement("div");
     actions.className = "property-actions";
     if (owner) owned += 1;
     if (!owner && !installment) {
       actions.append(
-        propertyButton(property, "buy", `Acheter · ${money(property.price)}`, !activePlayer || activePlayer.balance < property.price),
+        propertyButton(property, "buy", `Acheter · ${money(pricing.price)}`, !activePlayer || activePlayer.balance < pricing.price),
         propertyButton(property, "auction", "Enchérir"),
       );
     } else if (!owner && installment) {
@@ -236,9 +250,14 @@ function renderProperties() {
         const canHotel = building.houses === 4 && levels.every((level) => level >= 4);
         const canHouse = building.houses < 4 && building.houses === minimum;
         if (canHotel || canHouse) {
-          const stock = stockCounts();
-          const allowed = canHotel ? stock.hotels > 0 : stock.houses < 32;
-          actions.append(propertyButton(property, "build", canHotel ? `Hôtel · ${money(property.houseCost)}` : `Maison · ${money(property.houseCost)}`, !allowed || owner.balance < property.houseCost));
+          const featureEnabled = canHotel ? features.hotels : features.houses;
+          if (!featureEnabled) {
+            actions.append(propertyButton(property, "build", canHotel ? "Activez les hôtels" : "Activez les maisons", true));
+          } else {
+            const stock = stockCounts();
+            const allowed = canHotel ? stock.hotels > 0 : stock.houses < 32;
+            actions.append(propertyButton(property, "build", canHotel ? `Hôtel · ${money(property.houseCost)}` : `Maison · ${money(property.houseCost)}`, !allowed || owner.balance < property.houseCost));
+          }
         }
       }
       if (building.hotel || building.houses > 0) {
@@ -542,10 +561,12 @@ function renderAll() {
 function buyProperty(property) {
   const buyer = selectedPropertyPlayer();
   if (!buyer || game.owners[property.id] || game.installments[property.id]) return;
+  const pricing = propertyPriceForPlayer(property, buyer);
   try {
-    transact(game, buyer.id, BANK_ID, property.price, `Achat · ${property.name}`, {
+    transact(game, buyer.id, BANK_ID, pricing.price, `Achat · ${property.name}`, {
       action: "property-purchase",
       propertyId: property.id,
+      loyaltyDiscount: pricing.discount,
     }, (updatedGame) => {
       updatedGame.owners[property.id] = buyer.id;
     });
@@ -561,6 +582,12 @@ function buildProperty(property) {
   if (!owner || game.owners[property.id] !== owner.id || !groupOwned(property, owner.id) || game.mortgages[property.id]) return;
   const building = buildingFor(property.id);
   if (building.hotel) return;
+  const features = gameFeatures(game);
+  const buildingFeatureEnabled = building.houses >= 4 ? features.hotels : features.houses;
+  if (!buildingFeatureEnabled) {
+    showMessage(building.houses >= 4 ? "Activez les hôtels pour construire." : "Activez les maisons pour construire.");
+    return;
+  }
   const group = groupProperties(property);
   if (group.some((item) => game.mortgages[item.id])) {
     showMessage("Levez les hypothèques du groupe avant de construire.");
@@ -724,6 +751,14 @@ document.querySelector("#booking-form").addEventListener("submit", (event) => {
 document.querySelector("#property-player").addEventListener("change", () => {
   renderProperties();
   renderTradeProperties();
+});
+[["#houses-enabled", "houses"], ["#hotels-enabled", "hotels"]].forEach(([selector, feature]) => {
+  document.querySelector(selector).addEventListener("change", (event) => {
+    if (!game || isSpectatorGame(game.gameId)) return;
+    const updatedGame = JSON.parse(JSON.stringify(game));
+    updatedGame.features = { ...gameFeatures(game), [feature]: event.target.checked };
+    setGame(updatedGame, "Options de construction mises à jour.", true);
+  });
 });
 document.querySelector("#property-list").addEventListener("click", (event) => {
   const button = event.target.closest("[data-property-action]");

@@ -38,6 +38,13 @@
         <section class="travel-properties-section">
           <div class="property-section-heading"><div><p class="eyebrow">PATRIMOINE & LOYERS</p><h2>Le voyage de vos propriétés</h2><p>Gérez vos titres et revenus immobiliers dans cette simulation de la partie.</p></div><label class="property-player-field">Joueur actif<select id="property-player" aria-label="Joueur qui gère les propriétés"></select></label></div>
           <div class="property-stock panel"><span>Maisons disponibles <strong id="houses-stock">32</strong> / 32</span><span>Hôtels disponibles <strong id="hotels-stock">12</strong> / 12</span><span id="property-portfolio-total">0 titre possédé</span></div>
+          <div class="property-options panel">
+            <div><p class="eyebrow">FIDÉLITÉ & CONSTRUCTIONS</p><h2>Options de la partie</h2><p id="property-loyalty-note">La remise de 10 % s’active après le premier tour joué.</p></div>
+            <div class="property-option-toggles">
+              <label><input id="houses-enabled" type="checkbox"> Maisons</label>
+              <label><input id="hotels-enabled" type="checkbox"> Hôtels</label>
+            </div>
+          </div>
           <div id="property-list" class="voyage-property-grid"></div>
         </section>
         <div class="standalone-grid voyage-operations">
