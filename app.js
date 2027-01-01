@@ -1379,9 +1379,6 @@ eventsBus.on("game:chat", (response) => {
     appendHubChatMessage(response.message);
   }
 });
-eventsBus.on("connection-error", (error) => {
-  showStatus(error?.message || "Erreur de connexion au serveur.");
-});
 eventsBus.on("state-conflict", () => showStatus("Une modification concurrente a été reçue; l'état du serveur a été rechargé."));
 eventsBus.on("connection-error", (error) => {
   if (!state?.gameId) return;
