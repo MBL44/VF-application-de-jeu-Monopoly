@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ee">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <meta name="description" content="Paiement fictif sécurisé de propriété dans CITADELLE Pay, sans donnée bancaire.">
+    <title>CITADELLE Pay · Paiement sécurisé (simulation)</title>
+    <link rel="stylesheet" href="../../styles.css">
+    <link rel="stylesheet" href="../shared/standalone.css">
+    <script type="module" src="secure.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">C</span><span class="brand-name">CITADELLE <span>PAY</span></span></a>
+        <nav class="app-nav" aria-label="Applications">
+          <a href="../../index.html#hub">Hub</a><a href="../banque/index.html">Banque</a><a href="../voyages/index.html">Voyages</a><a href="../declaration/index.html">Déclaration</a><a href="index.html">Pay</a>
+        </nav>
+        <div class="demo-pill"><span class="status-dot" aria-hidden="true"></span> Démonstration</div>
+      </header>
+      <main class="standalone-content">
+        <section class="standalone-heading"><div><p class="eyebrow">PAIEMENT SÉCURISÉ · SIMULATION</p><h1>Payer en toute <span>sécurité.</span></h1><p>Confirmez un achat fictif sans donner aucune donnée bancaire.</p></div><span class="module-stamp">CITADELLE · PAY</span></section>
+        <div class="demo-banner standalone-banner"><span class="banner-icon" aria-hidden="true">i</span><span><strong>100 % JEU, 0 % ARGENT RÉEL.</strong> Cette page ne demande ni carte, ni CVC, ni coordonnées bancaires.</span></div>
+        <section id="no-game" class="panel standalone-panel pay-empty-state" hidden>
+          <p class="eyebrow">AUCUNE PARTIE ACTIVE</p><h2>Commencez par créer une partie</h2>
+          <p class="game-subtitle">Le paiement fictif utilise les comptes partagés avec les autres applications CITADELLE.</p>
+          <a class="primary-button" href="../banque/index.html">Ouvrir CITADELLE Banque <span aria-hidden="true">→</span></a>
+        </section>
+        <div id="secure-payment-screen" hidden>
+          <section class="panel standalone-panel pay-player-bar">
+            <label class="account-player-field" for="payer">Compte joueur<select id="payer" aria-label="Joueur qui règle l'achat fictif"></select></label>
+            <span class="count-badge">Simulation locale · Sans carte</span>
+          </section>
+          <div class="standalone-grid pay-layout">
+            <section class="panel standalone-panel pay-form-panel">
+              <p class="eyebrow">NOUVEAU PAIEMENT FICTIF</p><h2 id="payment-heading">Choisir une propriété</h2>
+              <form id="secure-payment-form" class="standalone-form pay-form">
+                <label class="field-label" for="property">Propriété disponible</label><select id="property" required></select>
+                <label class="field-label" for="payment-mode">Mode de paiement</label>
+                <select id="payment-mode" required><option value="full">Comptant</option><option value="installments">Paiement échelonné</option></select>
+                <div id="installment-count-field" hidden>
+                  <label class="field-label" for="installment-count">Nombre d'échéances</label>
+                  <select id="installment-count"><option value="2">2 échéances</option><option value="3" selected>3 échéances</option><option value="4">4 échéances</option></select>
+                </div>
+                <dl class="pay-summary">
+                  <div><dt>Prix du titre</dt><dd id="secure-total-price">0 M</dd></div>
+                  <div><dt>Déjà réglé</dt><dd id="secure-amount-paid">0 M</dd></div>
+                  <div><dt>Solde restant</dt><dd id="secure-amount-remaining">0 M</dd></div>
+                  <div class="pay-due"><dt>À régler maintenant</dt><dd id="secure-amount-due">0 M</dd></div>
+                </dl>
+                <label class="secure-confirm" for="confirm-fictive"><input id="confirm-fictive" type="checkbox" required><span>Je confirme qu'il s'agit d'un paiement fictif de jeu et qu'aucune donnée bancaire ne sera demandée.</span></label>
+                <button id="confirm-payment" class="primary-button" type="submit" disabled>Confirmer le paiement fictif sécurisé <span aria-hidden="true">→</span></button>
+                <p id="payment-note" class="form-help">La confirmation met uniquement à jour la partie fictive enregistrée sur cet appareil.</p>
+              </form>
+            </section>
+            <aside class="panel pay-receipt">
+              <p class="eyebrow">ESPACE DE DÉMONSTRATION</p><div class="receipt-mark" aria-hidden="true">M</div>
+              <h2>Simple.<br><span>Fictif. Sécurisé.</span></h2>
+              <p>Aucune carte n'est demandée. La confirmation débite uniquement le compte de jeu et génère un reçu de simulation local.</p>
+              <div class="receipt-stamp">AUCUNE DONNÉE BANCAIRE</div>
+            </aside>
+          </div>
+          <section id="receipt" class="panel standalone-panel secure-receipt" hidden>
+            <div class="panel-heading"><div><p class="eyebrow">REÇU FICTIF</p><h2>Paiement confirmé</h2></div><span class="count-badge">Simulation</span></div>
+            <dl id="receipt-details" class="pay-summary"></dl>
+            <div class="standalone-actions"><a class="quiet-button secure-link" href="index.html">Retour à CITADELLE Pay</a><a class="quiet-button secure-link" href="../banque/index.html">Voir la banque</a></div>
+          </section>
+        </div>
+        <p id="message" class="standalone-message" role="status" aria-live="polite"></p>
+      </main>
+      <footer class="footer"><span>100 % JEU · 0 % ARGENT RÉEL</span><span>CITADELLE Pay · Paiement fictif sécurisé</span></footer>
+    </div>
+  </body>
+</html>
