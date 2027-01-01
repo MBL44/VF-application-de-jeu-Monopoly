@@ -1,4 +1,4 @@
-import { BANK_ID, loadGame, money, transact } from "../shared/game-state.js";
+import { BANK_ID, canUsePlayerAccount, loadGame, money, transact } from "../shared/game-state.js";
 import { isSpectatorGame } from "../shared/events-bus.js";
 import { PROPERTIES } from "../shared/properties.js";
 import { propertyPriceForPlayer } from "../shared/loyalty.mjs";
@@ -49,13 +49,16 @@ function renderPlayers() {
     payerSelect.disabled = true;
     return;
   }
-  payerSelect.disabled = false;
-  game.players.forEach((player) => {
+  const players = game.players.filter((player) => canUsePlayerAccount(game, player.id));
+  players.forEach((player) => {
     payerSelect.add(new Option(`${player.name} · ${money(player.balance)}`, player.id));
   });
-  payerSelect.value = game.players.some((player) => player.id === selected)
+  payerSelect.disabled = players.length === 0;
+  if (!players.length) payerSelect.add(new Option("Session joueur requise", ""));
+  const activePlayer = players.find((player) => player.id === game.players[game.activePlayer]?.id);
+  payerSelect.value = players.some((player) => player.id === selected)
     ? selected
-    : game.players[game.activePlayer]?.id || game.players[0].id;
+    : (activePlayer || players[0])?.id || "";
 }
 
 function selectedPlayer() {
@@ -217,6 +220,10 @@ function processPayment(method) {
   const payment = currentPayment();
   if (!payment) {
     showMessage("Choisissez un compte joueur et une propriété disponible.");
+    return;
+  }
+  if (!canUsePlayerAccount(game, payment.player.id)) {
+    showMessage("Vous ne pouvez payer qu'avec votre propre compte.");
     return;
   }
   if (payment.due > payment.player.balance) {

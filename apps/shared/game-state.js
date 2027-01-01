@@ -76,12 +76,19 @@ export function currentPlayerId(gameId = getActiveGameId()) {
   return getMultiplayerSession(gameId)?.playerId || null;
 }
 
+export function canUsePlayerAccount(game, playerId) {
+  return !game?.gameId || currentPlayerId(game.gameId) === playerId;
+}
+
 export function transactMany(game, operations) {
   if (game && isSpectatorGame(game.gameId || getActiveGameId())) {
     throw new Error("Les spectateurs ne peuvent pas modifier la partie.");
   }
   let updatedGame = JSON.parse(JSON.stringify(game));
   operations.forEach((operation) => {
+    if (operation.metadata?.paymentSource === "citadelle-pay" && !canUsePlayerAccount(updatedGame, operation.from)) {
+      throw new Error("Vous ne pouvez payer qu'avec votre propre compte.");
+    }
     const result = applyBankTransfer(updatedGame, operation);
     updatedGame = result.state;
     if (operation.mutation) operation.mutation(updatedGame);
