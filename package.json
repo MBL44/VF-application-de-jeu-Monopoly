@@ -19,7 +19,8 @@
     "start:voyages": "node scripts/serve.js voyages",
     "start:declaration": "node scripts/serve.js declaration",
     "start:pay": "node scripts/serve.js pay",
-    "start:parties": "node scripts/serve.js parties"
+    "start:parties": "node scripts/serve.js parties",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "mongodb": "^7.9.0",

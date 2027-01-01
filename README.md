@@ -58,6 +58,10 @@ Les sessions partagées peuvent enregistrer plusieurs adhésions. L'instance cou
 
 Les instances peuvent être suspendues, relancées, clôturées ou archivées via `POST /api/admin/instances` avec `Authorization: Bearer <ADMIN_SECRET>` (ou `CRON_SECRET0000` si `ADMIN_SECRE00T0000` n'est pas défini). Utilisez le champ `gameId` avec `pause`, `resume`, `close` ou `archive`. `GET /api/admin/instances` retourne la liste limitée à 200 instances et leurs statuts pour la supervision.
 
+## Fidélité des propriétés
+
+Les achats de propriétés bénéficient d’une remise fictive de 10 % après le premier tour joué par le client. Les options « Maisons » et « Hôtels » sont désactivées par défaut dans les paramètres de la partie et peuvent être activées depuis le patrimoine. Les paiements restent simulés avec les fonds de jeu ; aucune API de paiement réel n’est connectée.
+
 ## Applications autonomes
 
 - [CITADELLE Banque](apps/banque/README.md) — comptes de jeu, épargne, suivi des paiements et historique exportable.

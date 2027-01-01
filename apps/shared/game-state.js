@@ -10,6 +10,7 @@ import {
   writeGameState,
 } from "./events-bus.js";
 import { applyBankTransfer, BANK_ID, MAX_AMOUNT } from "./bank.js";
+import { gameFeatures } from "./loyalty.mjs";
 
 export const STORAGE_KEY = GAME_STORAGE_KEY;
 export const TRAVEL_BOOKINGS_KEY = "citadelle-travel-bookings-v1";
@@ -43,6 +44,10 @@ export function loadGame() {
   game.tradeOffers = Array.isArray(game.tradeOffers) ? game.tradeOffers : [];
   game.boardLog = Array.isArray(game.boardLog) ? game.boardLog : [];
   game.turnNumber = Number.isSafeInteger(game.turnNumber) ? game.turnNumber : game.boardLog.length;
+  game.features = gameFeatures(game);
+  game.players.forEach((player) => {
+    if (!Number.isSafeInteger(player.turnsCompleted)) player.turnsCompleted = 0;
+  });
   return game;
 }
 

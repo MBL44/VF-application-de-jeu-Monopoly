@@ -1,5 +1,6 @@
 import { BANK_ID, loadGame, money, saveGame, transact } from "../shared/game-state.js";
 import { PROPERTIES } from "../shared/properties.js";
+import { propertyPriceForPlayer } from "../shared/loyalty.mjs";
 
 const noGameScreen = document.querySelector("#no-game");
 const paymentScreen = document.querySelector("#payment-screen");
@@ -67,9 +68,10 @@ function renderProperties() {
     const ownerId = game.owners[property.id];
     const plan = game.installments[property.id];
     if (ownerId || (plan && plan.playerId !== player?.id)) return;
+    const pricing = propertyPriceForPlayer(property, player);
     const label = plan
       ? `${property.name} · échéance ${plan.payments.length + 1}/${plan.schedule.length}`
-      : `${property.name} · ${money(property.price)}`;
+      : `${property.name} · ${money(pricing.price)}${pricing.discount ? " · fidélité -10 %" : ""}`;
     propertySelect.add(new Option(label, property.id));
   });
   if ([...propertySelect.options].some((option) => option.value === selected)) propertySelect.value = selected;
@@ -94,16 +96,18 @@ function currentPayment() {
   if (!game || !property || !player) return null;
   const plan = game.installments[property.id];
   if (plan && plan.playerId !== player.id) return null;
+  const pricing = propertyPriceForPlayer(property, player);
+  const total = plan ? plan.total : pricing.price;
   const mode = plan ? "installments" : modeSelect.value;
   const schedule = plan ? plan.schedule : mode === "installments"
-    ? scheduleFor(property.price, Number(countSelect.value))
-    : [property.price];
+    ? scheduleFor(total, Number(countSelect.value))
+    : [total];
   const paid = plan ? plan.payments.reduce((sum, payment) => sum + payment.amount, 0) : 0;
   const due = plan
     ? schedule[plan.payments.length]
     : mode === "installments"
       ? schedule[0]
-      : property.price;
+      : total;
   return {
     property,
     player,
@@ -112,7 +116,9 @@ function currentPayment() {
     schedule,
     paid,
     due,
-    remaining: property.price - paid,
+    total,
+    discount: plan ? Math.max(0, property.price - plan.total) : pricing.discount,
+    remaining: total - paid,
   };
 }
 
@@ -127,7 +133,7 @@ function renderSummary() {
   document.querySelector("#payment-heading").textContent = payment
     ? payment.property.name
     : "Choisir une propriété";
-  document.querySelector("#total-price").textContent = payment ? money(payment.property.price) : money(0);
+  document.querySelector("#total-price").textContent = payment ? money(payment.total) : money(0);
   document.querySelector("#amount-paid").textContent = payment ? money(payment.paid) : money(0);
   document.querySelector("#amount-remaining").textContent = payment ? money(payment.remaining) : money(0);
   document.querySelector("#amount-due").textContent = payment ? money(payment.due) : money(0);
@@ -142,6 +148,7 @@ function renderSummary() {
   } else {
     note.textContent = "Le paiement comptant attribue immédiatement le titre au joueur sélectionné.";
   }
+  if (payment?.discount) note.textContent += ` Remise fidélité : ${money(payment.discount)}.`;
 }
 
 function renderInstallments() {
@@ -227,9 +234,9 @@ function payForProperty(event) {
         game,
         payment.player.id,
         BANK_ID,
-        payment.property.price,
+        payment.total,
         `CITADELLE Pay · ${payment.property.name}`,
-        { action: "property-purchase", propertyId: payment.property.id, paymentSource: "citadelle-pay" },
+        { action: "property-purchase", propertyId: payment.property.id, paymentSource: "citadelle-pay", loyaltyDiscount: payment.discount },
         (updatedGame) => { updatedGame.owners[payment.property.id] = payment.player.id; },
       );
       showMessage(`Paiement confirmé. ${payment.property.name} appartient à ${payment.player.name}.`, true);
@@ -247,7 +254,7 @@ function payForProperty(event) {
     propertyId: payment.property.id,
     propertyName: payment.property.name,
     playerId: payment.player.id,
-    total: payment.property.price,
+    total: payment.total,
     schedule: payment.schedule,
     payments: [],
     createdAt: date,
@@ -269,6 +276,7 @@ function payForProperty(event) {
         paymentSource: "citadelle-pay",
         previousPlan,
         previousOwner,
+        loyaltyDiscount: payment.discount,
       },
       (updatedGame) => {
         if (completed) {
