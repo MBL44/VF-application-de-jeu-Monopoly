@@ -1,4 +1,5 @@
 import {
+  clearMultiplayerSession,
   eventsBus,
   getActiveGameId,
   getMultiplayerSession,
