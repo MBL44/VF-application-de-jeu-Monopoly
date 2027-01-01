@@ -1,4 +1,5 @@
 import { BANK_ID, loadGame, money, transact } from "../shared/game-state.js";
+import { isSpectatorGame } from "../shared/events-bus.js";
 import { PROPERTIES } from "../shared/properties.js";
 import { propertyPriceForPlayer } from "../shared/loyalty.mjs";
 
@@ -172,6 +173,11 @@ function render() {
   renderProperties();
   configurePaymentMode();
   renderSummary();
+  if (isSpectatorGame(game.gameId)) {
+    document.querySelectorAll("main button, main input, main select, main textarea").forEach((control) => {
+      control.disabled = true;
+    });
+  }
 }
 
 function hideReceipt() {

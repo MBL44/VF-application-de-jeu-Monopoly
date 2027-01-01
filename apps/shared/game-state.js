@@ -77,6 +77,9 @@ export function currentPlayerId(gameId = getActiveGameId()) {
 }
 
 export function transactMany(game, operations) {
+  if (game && isSpectatorGame(game.gameId || getActiveGameId())) {
+    throw new Error("Les spectateurs ne peuvent pas modifier la partie.");
+  }
   let updatedGame = JSON.parse(JSON.stringify(game));
   operations.forEach((operation) => {
     const result = applyBankTransfer(updatedGame, operation);
