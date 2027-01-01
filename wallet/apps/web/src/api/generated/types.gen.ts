@@ -346,6 +346,38 @@ export type PostApiV1WalletPaymentCardsResponses = {
 
 export type PostApiV1WalletPaymentCardsResponse = PostApiV1WalletPaymentCardsResponses[keyof PostApiV1WalletPaymentCardsResponses];
 
+export type GetApiV1WalletPaymentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/wallet/payments';
+};
+
+export type GetApiV1WalletPaymentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetApiV1WalletPaymentsError = GetApiV1WalletPaymentsErrors[keyof GetApiV1WalletPaymentsErrors];
+
+export type GetApiV1WalletPaymentsResponses = {
+    /**
+     * Response Get Api V1 Wallet Payments
+     *
+     * Successful Response
+     */
+    200: Array<PaymentOut>;
+};
+
+export type GetApiV1WalletPaymentsResponse = GetApiV1WalletPaymentsResponses[keyof GetApiV1WalletPaymentsResponses];
+
 export type PostApiV1WalletPaymentsData = {
     body: PaymentCreate;
     path?: never;

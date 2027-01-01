@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import {
   getApiV1WalletLoyaltyCards,
   getApiV1WalletPaymentCards,
+  getApiV1WalletPayments,
   postApiV1WalletLoyaltyCards,
   postApiV1WalletPaymentCards,
   postApiV1WalletPayments,
@@ -236,6 +237,7 @@ const LoyaltyCards = () => {
 };
 
 const SimulatedPayment = () => {
+  const queryClient = useQueryClient();
   const [cardId, setCardId] = useState("");
   const [result, setResult] = useState<PaymentOut | null>(null);
   const cards = useQuery({
@@ -250,7 +252,10 @@ const SimulatedPayment = () => {
       currency: string;
       idempotency_key: string;
     }) => unwrap(postApiV1WalletPayments({ body: data, throwOnError: true })),
-    onSuccess: (data) => setResult(data),
+    onSuccess: (data) => {
+      setResult(data);
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
+    },
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -327,6 +332,66 @@ const SimulatedPayment = () => {
   );
 };
 
+const paymentStatusLabels: Record<string, string> = {
+  pending: "En cours",
+  succeeded: "Réussi",
+  failed: "Refusé",
+};
+
+const PaymentHistory = () => {
+  const payments = useQuery({
+    queryKey: ["payments"],
+    queryFn: () => unwrap(getApiV1WalletPayments({ throwOnError: true })),
+  });
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="text-xl font-semibold text-slate-900">Historique des paiements</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Retrouvez les paiements simulés et leurs statuts de confirmation.
+      </p>
+      {payments.isLoading ? <p className="mt-4 text-sm">Chargement…</p> : null}
+      {payments.isError ? (
+        <p className="mt-4 text-sm text-red-600">{payments.error.message}</p>
+      ) : null}
+      {payments.data?.length === 0 ? (
+        <p className="mt-4 text-sm text-slate-500">Aucun paiement simulé pour le moment.</p>
+      ) : null}
+      <ul className="mt-4 space-y-3">
+        {payments.data?.map((payment) => (
+          <li
+            key={payment.id}
+            className="flex items-center justify-between rounded-xl bg-slate-50 p-4"
+          >
+            <div>
+              <p className="font-medium text-slate-900">
+                {new Intl.NumberFormat("fr-FR", {
+                  style: "currency",
+                  currency: payment.currency,
+                }).format(payment.amount_cents / 100)}
+              </p>
+              <time className="text-sm text-slate-500" dateTime={payment.created_at}>
+                {new Date(payment.created_at).toLocaleString("fr-FR")}
+              </time>
+            </div>
+            <span
+              className={`text-xs font-medium uppercase tracking-wide ${
+                payment.status === "succeeded"
+                  ? "text-emerald-600"
+                  : payment.status === "failed"
+                    ? "text-red-600"
+                    : "text-slate-400"
+              }`}
+            >
+              {paymentStatusLabels[payment.status] ?? payment.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
 const Home = () => (
   <main className="min-h-full bg-slate-100 px-4 py-10">
     <div className="mx-auto max-w-5xl space-y-6">
@@ -343,6 +408,7 @@ const Home = () => (
       <PaymentCards />
       <LoyaltyCards />
       <SimulatedPayment />
+      <PaymentHistory />
     </div>
   </main>
 );
