@@ -23,6 +23,15 @@ Ouvrez l'adresse affichée dans le terminal. Node.js est le seul prérequis; auc
 
 Tous les montants sont des unités de jeu. Aucun moyen de paiement ni argent réel n'est utilisé.
 
+## API bancaire
+
+Les parties multijoueur exposent une API bancaire sur le site racine :
+
+- `GET /api/games/<gameId>/bank` retourne les comptes, les soldes d'épargne et l'historique. Un jeton de joueur ou une session est requis ; un spectateur peut utiliser le code d'invitation si la partie l'autorise.
+- `POST /api/games/<gameId>/bank` effectue un virement fictif depuis le compte du joueur authentifié. Le corps JSON accepte `to` (identifiant d'un joueur ou `bank`), `amount`, `description` et `baseRevision`. Le champ `from` est facultatif, mais doit correspondre au joueur authentifié. L'en-tête `If-Match` peut remplacer `baseRevision`.
+
+La réponse du `POST` contient la transaction, les comptes mis à jour et la nouvelle révision. Une révision incorrecte retourne `409` avec l'état courant. Les montants sont des entiers positifs et les opérations sont limitées aux comptes courants ; aucun argent réel n'est utilisé.
+
 ## Déployer sur Netlify
 
 Créez un site relié à ce dépôt et définissez son répertoire de package sur `apps/banque` en conservant le répertoire de base à la racine du dépôt. Le fichier `netlify.toml` du package construit les fichiers statiques et publie le résultat dans `dist/netlify/banque`. Pour les liens vers les autres applications, configurez les variables `NEXT_PUBLIC_HUB_URL`, `NEXT_PUBLIC_VOYAGES_URL`, `NEXT_PUBLIC_DECLARATION_URL` et `NEXT_PUBLIC_PAY_URL` dans les paramètres de build du site.

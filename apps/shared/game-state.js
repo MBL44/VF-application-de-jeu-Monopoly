@@ -9,11 +9,11 @@ import {
   setActiveGame,
   writeGameState,
 } from "./events-bus.js";
+import { applyBankTransfer, BANK_ID, MAX_AMOUNT } from "./bank.js";
 
 export const STORAGE_KEY = GAME_STORAGE_KEY;
 export const TRAVEL_BOOKINGS_KEY = "citadelle-travel-bookings-v1";
-export const BANK_ID = "bank";
-export const MAX_AMOUNT = 999999999;
+export { BANK_ID, MAX_AMOUNT };
 
 export function loadGame() {
   const game = readGameState();
@@ -72,44 +72,7 @@ export function currentPlayerId(gameId = getActiveGameId()) {
 }
 
 export function transact(game, from, to, amount, description, metadata = {}, mutation = null) {
-  if (!game || from === to || !Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
-    throw new Error("Cette opération n'est pas valide.");
-  }
-
-  const payer = from === BANK_ID ? null : game.players.find((player) => player.id === from);
-  const receiver = to === BANK_ID ? null : game.players.find((player) => player.id === to);
-  if ((from !== BANK_ID && !payer) || (to !== BANK_ID && !receiver)) {
-    throw new Error("Un des comptes sélectionnés est introuvable.");
-  }
-  if (payer && payer.balance < amount) {
-    throw new Error(`${payer.name} n'a pas assez de fonds de jeu.`);
-  }
-
-  const updatedGame = JSON.parse(JSON.stringify(game));
-  const updatedPayer = from === BANK_ID ? null : updatedGame.players.find((player) => player.id === from);
-  const updatedReceiver = to === BANK_ID ? null : updatedGame.players.find((player) => player.id === to);
-  const changes = {};
-  if (updatedPayer) {
-    updatedPayer.balance -= amount;
-    changes[from] = -amount;
-  }
-  if (updatedReceiver) {
-    updatedReceiver.balance += amount;
-    if (!Number.isSafeInteger(updatedReceiver.balance)) {
-      throw new Error(`${updatedReceiver.name} dépasserait la limite de solde autorisée.`);
-    }
-    changes[to] = amount;
-  }
-  updatedGame.history.push({
-    from,
-    to,
-    amount,
-    description,
-    time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-    timestamp: Date.now(),
-    changes,
-    metadata,
-  });
+  const { state: updatedGame } = applyBankTransfer(game, { from, to, amount, description, metadata });
   if (mutation) mutation(updatedGame);
   updatedGame.updatedAt = Date.now();
   saveGame(updatedGame);
