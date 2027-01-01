@@ -9,6 +9,7 @@ import {
   isSpectatorGame,
   writeGameState,
 } from "./apps/shared/events-bus.js";
+import { takeUndoBatch } from "./apps/shared/bank.js";
 
 const STORAGE_KEY = GAME_STORAGE_KEY;
 const CASES_STORAGE_KEY = "citadelle-authority-cases-v1";
@@ -1186,9 +1187,10 @@ transactionForm.addEventListener("submit", (event) => {
 });
 
 document.querySelector("#undo-button").addEventListener("click", () => {
-  const transaction = state && state.history.pop();
-  if (!transaction) return;
-  const metadata = transaction.metadata || {};
+  const batch = state ? takeUndoBatch(state) : null;
+  if (!batch) return;
+  const { transactions, metadata } = batch;
+  const transaction = transactions.find((item) => item.metadata?.action === "property-trade") || transactions[0];
   if (metadata.action === "account-transfer") {
     const player = playerById(metadata.playerId);
     const accountFields = { checking: "balance", savings: "savingsBalance", project: "projectBalance" };
@@ -1197,8 +1199,10 @@ document.querySelector("#undo-button").addEventListener("click", () => {
       player[accountFields[metadata.toAccount]] -= transaction.amount;
     }
   } else {
-    state.players.forEach((player) => {
-      if (transaction.changes[player.id]) player.balance -= transaction.changes[player.id];
+    transactions.forEach((item) => {
+      state.players.forEach((player) => {
+        if (item.changes?.[player.id]) player.balance -= item.changes[player.id];
+      });
     });
   }
   if (metadata.action === "property-purchase") {
@@ -1207,6 +1211,8 @@ document.querySelector("#undo-button").addEventListener("click", () => {
     state.buildings[metadata.propertyId] = metadata.previousBuilding;
   } else if (metadata.action === "property-trade") {
     state.owners[metadata.propertyId] = metadata.previousOwner;
+    if (metadata.previousMortgage === true) state.mortgages[metadata.propertyId] = true;
+    else if (metadata.previousMortgage === false) delete state.mortgages[metadata.propertyId];
     const offer = state.tradeOffers.find((item) => item.id === metadata.offerId);
     if (offer) {
       offer.status = "En attente";

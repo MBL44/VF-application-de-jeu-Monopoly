@@ -126,6 +126,8 @@
 .voyage-property-card > .property-actions { grid-column: 2; grid-row: 2; }
 .property-actions .quiet-button { padding: 6px; font-size: 8px; }
 .property-actions .quiet-button:disabled { cursor: not-allowed; opacity: .5; }
+.property-actions .field-label { display: grid; gap: 3px; color: #78827b; font-size: 8px; }
+.property-actions select { min-height: 30px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); font: inherit; font-size: 8px; }
 .property-owner-label { color: #818a80; font-size: 8px; }
 .voyage-operations { margin: 14px 0; }
 .offers-panel, .auction-panel { margin-top: 14px; }

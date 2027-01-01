@@ -9,6 +9,7 @@ import {
   restoreLastGame,
   saveGame,
   transact,
+  takeUndoBatch,
   TRAVEL_BOOKINGS_KEY,
 } from "../shared/game-state.js";
 import { isSpectatorGame } from "../shared/events-bus.js";
@@ -446,15 +447,19 @@ document.querySelector("#export-history").addEventListener("click", () => {
 document.querySelector("#undo").addEventListener("click", () => {
   if (!game || !game.history.length) return;
   const updatedGame = JSON.parse(JSON.stringify(game));
-  const transaction = updatedGame.history.pop();
-  const metadata = transaction.metadata || {};
+  const batch = takeUndoBatch(updatedGame);
+  if (!batch) return;
+  const { transactions, metadata } = batch;
+  const transaction = transactions.find((item) => item.metadata?.action === "property-trade") || transactions[0];
   if (metadata.action === "account-transfer") {
     const player = playerById(metadata.playerId, updatedGame);
     player[accountFields[metadata.fromAccount]] += transaction.amount;
     player[accountFields[metadata.toAccount]] -= transaction.amount;
   } else {
-    updatedGame.players.forEach((player) => {
-      if (transaction.changes?.[player.id]) player.balance -= transaction.changes[player.id];
+    transactions.forEach((item) => {
+      updatedGame.players.forEach((player) => {
+        if (item.changes?.[player.id]) player.balance -= item.changes[player.id];
+      });
     });
     if (metadata.action === "property-purchase") delete updatedGame.owners[metadata.propertyId];
     if (metadata.action === "property-build") updatedGame.buildings[metadata.propertyId] = metadata.previousBuilding;
@@ -462,6 +467,8 @@ document.querySelector("#undo").addEventListener("click", () => {
     if (metadata.action === "property-unmortgage") updatedGame.mortgages[metadata.propertyId] = true;
     if (metadata.action === "property-trade") {
       updatedGame.owners[metadata.propertyId] = metadata.previousOwner;
+      if (metadata.previousMortgage === true) updatedGame.mortgages[metadata.propertyId] = true;
+      else if (metadata.previousMortgage === false) delete updatedGame.mortgages[metadata.propertyId];
       const offer = updatedGame.tradeOffers.find((item) => item.id === metadata.offerId);
       if (offer) {
         offer.status = "En attente";

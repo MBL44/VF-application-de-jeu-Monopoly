@@ -9,11 +9,11 @@ import {
   setActiveGame,
   writeGameState,
 } from "./events-bus.js";
-import { applyBankTransfer, BANK_ID, MAX_AMOUNT } from "./bank.js";
+import { applyBankTransfer, BANK_ID, MAX_AMOUNT, takeUndoBatch } from "./bank.js";
 
 export const STORAGE_KEY = GAME_STORAGE_KEY;
 export const TRAVEL_BOOKINGS_KEY = "citadelle-travel-bookings-v1";
-export { BANK_ID, MAX_AMOUNT };
+export { BANK_ID, MAX_AMOUNT, takeUndoBatch };
 
 export function loadGame() {
   const game = readGameState();
@@ -71,12 +71,20 @@ export function currentPlayerId(gameId = getActiveGameId()) {
   return getMultiplayerSession(gameId)?.playerId || null;
 }
 
-export function transact(game, from, to, amount, description, metadata = {}, mutation = null) {
-  const { state: updatedGame } = applyBankTransfer(game, { from, to, amount, description, metadata });
-  if (mutation) mutation(updatedGame);
+export function transactMany(game, operations) {
+  let updatedGame = JSON.parse(JSON.stringify(game));
+  operations.forEach((operation) => {
+    const result = applyBankTransfer(updatedGame, operation);
+    updatedGame = result.state;
+    if (operation.mutation) operation.mutation(updatedGame);
+  });
   updatedGame.updatedAt = Date.now();
   saveGame(updatedGame);
   Object.assign(game, updatedGame);
+}
+
+export function transact(game, from, to, amount, description, metadata = {}, mutation = null) {
+  transactMany(game, [{ from, to, amount, description, metadata, mutation }]);
 }
 
 export function money(value) {

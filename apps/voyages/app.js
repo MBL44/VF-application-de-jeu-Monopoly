@@ -9,8 +9,18 @@ import {
   restoreLastGame,
   saveGame,
   transact,
+  transactMany,
 } from "../shared/game-state.js";
 import { PROPERTIES } from "../shared/properties.js";
+import {
+  buildingAction,
+  buildingLevel,
+  calculatePropertyRent,
+  mortgageInterest,
+  mortgageRedemptionAmount,
+  mortgageTradeBankAmount,
+  mortgageValue,
+} from "../shared/property-rules.js";
 
 const TRAVEL_OFFERS = [
   { id: "escale-paris", title: "Escapade parisienne", place: "Paris, France", nights: 2, price: 180, tag: "Séjour citadin" },
@@ -52,8 +62,8 @@ function buildingFor(propertyId, source = game) {
   return source.buildings[propertyId] || { houses: 0, hotel: false };
 }
 
-function isUnbuilt(propertyId) {
-  const building = buildingFor(propertyId);
+function isUnbuilt(propertyId, source = game) {
+  const building = buildingFor(propertyId, source);
   return !building.houses && !building.hotel;
 }
 
@@ -149,20 +159,7 @@ function updateBookingTotal() {
 }
 
 function propertyRent(property, diceTotal = 7) {
-  const ownerId = game.owners[property.id];
-  if (!ownerId || game.mortgages[property.id]) return 0;
-  if (property.type === "utility") {
-    const ownedCount = PROPERTIES.filter((item) => item.type === "utility" && game.owners[item.id] === ownerId).length;
-    return property.rents[ownedCount - 1] * diceTotal;
-  }
-  if (property.type === "station") {
-    const ownedCount = PROPERTIES.filter((item) => item.type === "station" && game.owners[item.id] === ownerId).length;
-    return property.rents[ownedCount - 1];
-  }
-  const building = buildingFor(property.id);
-  if (building.hotel) return property.rents[5];
-  if (building.houses) return property.rents[building.houses];
-  return property.rents[0] * (groupOwned(property, ownerId) ? 2 : 1);
+  return calculatePropertyRent(property, PROPERTIES, game, diceTotal);
 }
 
 function propertyRentLabel(property) {
@@ -210,7 +207,10 @@ function renderProperties() {
     const mortgageLabel = game.mortgages[property.id] ? " · Hypothéquée" : "";
     meta.textContent = `${property.group} · ${owner ? `Propriétaire : ${owner.name}` : installment ? `Paiement en cours par ${playerById(installment.playerId)?.name || "un joueur"}` : "Disponible"} · ${buildingLabel}${mortgageLabel}`;
     const rent = document.createElement("small");
-    rent.textContent = `Prix ${money(property.price)} · Loyer ${propertyRentLabel(property)}`;
+    const mortgageDetails = game.mortgages[property.id]
+      ? ` · Hypothèque ${money(mortgageValue(property))} · Intérêts ${money(mortgageInterest(property))}`
+      : "";
+    rent.textContent = `Prix ${money(property.price)} · Loyer ${propertyRentLabel(property)}${mortgageDetails}`;
     content.append(name, meta, rent);
     const actions = document.createElement("div");
     actions.className = "property-actions";
@@ -218,7 +218,7 @@ function renderProperties() {
     if (!owner && !installment) {
       actions.append(
         propertyButton(property, "buy", `Acheter · ${money(property.price)}`, !activePlayer || activePlayer.balance < property.price),
-        propertyButton(property, "auction", "Enchérir"),
+        propertyButton(property, "auction", "Refuser · enchères"),
       );
     } else if (!owner && installment) {
       const reserved = document.createElement("span");
@@ -226,29 +226,23 @@ function renderProperties() {
       reserved.textContent = "Réservée pendant le paiement";
       actions.append(reserved);
     } else if (activePlayer?.id === owner.id) {
-      if (!property.type && groupOwned(property, owner.id) && !game.mortgages[property.id]) {
-        const group = groupProperties(property);
-        const levels = group.map((item) => {
-          const current = buildingFor(item.id);
-          return current.hotel ? 5 : current.houses;
-        });
-        const minimum = Math.min(...levels);
-        const canHotel = building.houses === 4 && levels.every((level) => level >= 4);
-        const canHouse = building.houses < 4 && building.houses === minimum;
-        if (canHotel || canHouse) {
+      const group = groupProperties(property);
+      if (!property.type && groupOwned(property, owner.id) && group.every((item) => !game.mortgages[item.id])) {
+        const action = buildingAction(property, group, game.buildings);
+        if (action) {
           const stock = stockCounts();
-          const allowed = canHotel ? stock.hotels > 0 : stock.houses < 32;
-          actions.append(propertyButton(property, "build", canHotel ? `Hôtel · ${money(property.houseCost)}` : `Maison · ${money(property.houseCost)}`, !allowed || owner.balance < property.houseCost));
+          const allowed = action === "hotel" ? stock.hotels < 12 : stock.houses < 32;
+          actions.append(propertyButton(property, "build", action === "hotel" ? `Hôtel · ${money(property.houseCost)}` : `Maison · ${money(property.houseCost)}`, !allowed || owner.balance < property.houseCost));
         }
       }
       if (building.hotel || building.houses > 0) {
         actions.append(propertyButton(property, "sell-building", "Revendre un bâtiment"));
       }
-      if (isUnbuilt(property.id) && groupProperties(property).every((item) => isUnbuilt(item.id))) {
+      if (isUnbuilt(property.id)) {
         const mortgage = Boolean(game.mortgages[property.id]);
-        const mortgageValue = Math.floor(property.price / 2);
-        const redeemValue = Math.ceil(mortgageValue * 1.1);
-        actions.append(propertyButton(property, mortgage ? "redeem" : "mortgage", mortgage ? `Lever · ${money(redeemValue)}` : `Hypothéquer · +${money(mortgageValue)}`, mortgage ? owner.balance < redeemValue : false));
+        const mortgageAmount = mortgageValue(property);
+        const redeemValue = mortgageRedemptionAmount(property);
+        actions.append(propertyButton(property, mortgage ? "redeem" : "mortgage", mortgage ? `Lever · ${money(redeemValue)}` : `Hypothéquer · +${money(mortgageAmount)}`, mortgage ? owner.balance < redeemValue : false));
       }
     } else {
       const ownerLabel = document.createElement("span");
@@ -313,7 +307,10 @@ function renderTradeProperties() {
   if (!game) return;
   PROPERTIES.forEach((property) => {
     if (game.owners[property.id] === sellerId && isUnbuilt(property.id)) {
-      select.add(new Option(`${property.name}${game.mortgages[property.id] ? " · Hypothéquée" : ""}`, property.id));
+      const mortgageLabel = game.mortgages[property.id]
+        ? ` · Hypothéquée · frais ${money(mortgageInterest(property))}`
+        : "";
+      select.add(new Option(`${property.name}${mortgageLabel}`, property.id));
     }
   });
   if ([...select.options].some((option) => option.value === selected)) select.value = selected;
@@ -346,7 +343,9 @@ function renderTradeOffers() {
     const title = document.createElement("strong");
     title.textContent = `${playerById(offer.sellerId)?.name || "Joueur"} propose ${offer.propertyName} à ${playerById(offer.buyerId)?.name || "Joueur"}`;
     const meta = document.createElement("p");
-    meta.textContent = `${money(offer.price)} · ${offer.status} · ${offer.updatedAt}`;
+    const offeredProperty = propertyById(offer.propertyId);
+    const mortgaged = Boolean(offeredProperty && game?.mortgages?.[offer.propertyId]);
+    meta.textContent = `${money(offer.price)} · ${offer.status} · ${offer.updatedAt}${mortgaged ? ` · Hypothèque ${money(mortgageValue(offeredProperty))}` : ""}`;
     details.append(title, meta);
     if (offer.history?.length) {
       const history = document.createElement("details");
@@ -366,6 +365,18 @@ function renderTradeOffers() {
     actions.className = "property-actions";
     if (offer.status === "En attente" || offer.status === "Contre-offre reçue") {
       if (offer.status === "En attente") {
+        if (mortgaged) {
+          const choiceLabel = document.createElement("label");
+          choiceLabel.className = "field-label";
+          choiceLabel.textContent = "Choix de l'acheteur";
+          const choice = document.createElement("select");
+          choice.dataset.mortgageOption = offer.id;
+          choice.setAttribute("aria-label", `Choix de l'acheteur pour ${offer.propertyName}`);
+          choice.add(new Option(`Conserver · +${money(mortgageTradeBankAmount(offeredProperty, "keep"))}`, "keep"));
+          choice.add(new Option(`Lever maintenant · +${money(mortgageTradeBankAmount(offeredProperty, "redeem"))}`, "redeem"));
+          choiceLabel.append(choice);
+          actions.append(choiceLabel);
+        }
         const accept = document.createElement("button");
         accept.type = "button";
         accept.className = "quiet-button";
@@ -566,23 +577,17 @@ function buildProperty(property) {
     showMessage("Levez les hypothèques du groupe avant de construire.");
     return;
   }
-  const levels = group.map((item) => {
-    const current = buildingFor(item.id);
-    return current.hotel ? 5 : current.houses;
-  });
-  const minimum = Math.min(...levels);
-  const canHotel = building.houses === 4 && levels.every((level) => level >= 4);
-  const canHouse = building.houses < 4 && building.houses === minimum;
+  const action = buildingAction(property, group, game.buildings);
   const stock = stockCounts();
-  if (!canHouse && !canHotel) {
+  if (!action) {
     showMessage("Respectez la règle de construction équilibrée du groupe.");
     return;
   }
-  if (canHotel && stock.hotels >= 12) {
+  if (action === "hotel" && stock.hotels >= 12) {
     showMessage("La banque n'a plus d'hôtel disponible.");
     return;
   }
-  if (canHouse && stock.houses >= 32) {
+  if (action === "house" && stock.houses >= 32) {
     showMessage("La banque n'a plus de maison disponible.");
     return;
   }
@@ -594,7 +599,7 @@ function buildProperty(property) {
       previousBuilding,
     }, (updatedGame) => {
       const next = { ...previousBuilding };
-      if (canHotel) {
+      if (action === "hotel") {
         next.hotel = true;
         next.houses = 0;
       } else {
@@ -602,7 +607,7 @@ function buildProperty(property) {
       }
       updatedGame.buildings[property.id] = next;
     });
-    showMessage(canHotel ? `Hôtel construit sur ${property.name}.` : `Maison construite sur ${property.name}.`, true);
+    showMessage(action === "hotel" ? `Hôtel construit sur ${property.name}.` : `Maison construite sur ${property.name}.`, true);
     renderAll();
   } catch (error) {
     showMessage(error.message);
@@ -614,11 +619,8 @@ function sellBuilding(property) {
   const building = buildingFor(property.id);
   if (!owner || game.owners[property.id] !== owner.id || (!building.hotel && !building.houses)) return;
   const group = groupProperties(property);
-  const levels = group.map((item) => {
-    const current = buildingFor(item.id);
-    return current.hotel ? 5 : current.houses;
-  });
-  if ((building.hotel ? 5 : building.houses) !== Math.max(...levels)) {
+  const levels = group.map((item) => buildingLevel(buildingFor(item.id)));
+  if (buildingLevel(building) !== Math.max(...levels)) {
     showMessage("Revendez les bâtiments de façon équilibrée sur tout le groupe.");
     return;
   }
@@ -648,13 +650,13 @@ function sellBuilding(property) {
 function toggleMortgage(property, redeem = false) {
   const owner = selectedPropertyPlayer();
   if (!owner || game.owners[property.id] !== owner.id) return;
-  if (!isUnbuilt(property.id) || groupProperties(property).some((item) => !isUnbuilt(item.id))) {
-    showMessage("Vendez tous les bâtiments du groupe avant de l'hypothéquer.");
+  const mortgaged = Boolean(game.mortgages[property.id]);
+  if (redeem !== mortgaged) return;
+  if (!isUnbuilt(property.id)) {
+    showMessage("Vendez les constructions de ce terrain avant de modifier son hypothèque.");
     return;
   }
-  const mortgageValue = Math.floor(property.price / 2);
-  const amount = redeem ? Math.ceil(mortgageValue * 1.1) : mortgageValue;
-  if (redeem && !game.mortgages[property.id]) return;
+  const amount = redeem ? mortgageRedemptionAmount(property) : mortgageValue(property);
   try {
     transact(
       game,
@@ -855,30 +857,82 @@ document.querySelector("#trade-offers").addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.offerAction === "accept") {
-    if (game.owners[offer.propertyId] !== offer.sellerId || !isUnbuilt(offer.propertyId)) {
+    const property = propertyById(offer.propertyId);
+    const buyer = playerById(offer.buyerId);
+    const seller = playerById(offer.sellerId);
+    if (!property || !buyer || !seller || offer.status !== "En attente" ||
+        game.owners[offer.propertyId] !== offer.sellerId || !isUnbuilt(offer.propertyId)) {
       showMessage("Cette propriété n'est plus disponible pour l'échange.");
       return;
     }
-    try {
-      transact(game, offer.buyerId, offer.sellerId, offer.price, `Échange accepté · ${offer.propertyName}`, {
-        action: "property-trade",
-        propertyId: offer.propertyId,
-        previousOwner: offer.sellerId,
-        offerId: offer.id,
-        counterTo: offer.counterTo,
-      }, (updatedGame) => {
+    const mortgaged = Boolean(game.mortgages[property.id]);
+    const choice = mortgaged
+      ? button.closest("li")?.querySelector("[data-mortgage-option]")?.value
+      : null;
+    if (mortgaged && !["keep", "redeem"].includes(choice)) {
+      showMessage("Choisissez si l'acheteur lève ou conserve l'hypothèque.");
+      return;
+    }
+    const bankAmount = mortgaged ? mortgageTradeBankAmount(property, choice) : 0;
+    if (buyer.balance < offer.price + bankAmount) {
+      showMessage(`${buyer.name} ne peut pas régler le prix et les frais bancaires de cet échange.`);
+      return;
+    }
+    const metadata = {
+      action: "property-trade",
+      propertyId: offer.propertyId,
+      previousOwner: offer.sellerId,
+      previousMortgage: mortgaged,
+      mortgageChoice: choice,
+      bankAmount,
+      offerId: offer.id,
+      counterTo: offer.counterTo,
+      tradeId: offer.id,
+      undoGroup: offer.id,
+    };
+    const operations = [{
+      from: offer.buyerId,
+      to: offer.sellerId,
+      amount: offer.price,
+      description: `Échange accepté · ${offer.propertyName}`,
+      metadata,
+      mutation: (updatedGame) => {
         updatedGame.owners[offer.propertyId] = offer.buyerId;
+        if (mortgaged) {
+          if (choice === "redeem") delete updatedGame.mortgages[offer.propertyId];
+          else updatedGame.mortgages[offer.propertyId] = true;
+        }
         const accepted = updatedGame.tradeOffers.find((item) => item.id === offer.id);
-        accepted.status = "Acceptée";
-        accepted.updatedAt = new Date().toLocaleString("fr-FR");
-        accepted.history.push({ status: accepted.status, date: accepted.updatedAt });
+        if (accepted) {
+          accepted.status = "Acceptée";
+          accepted.updatedAt = new Date().toLocaleString("fr-FR");
+          accepted.history.push({ status: accepted.status, date: accepted.updatedAt });
+        }
         const original = updatedGame.tradeOffers.find((item) => item.id === offer.counterTo);
         if (original) {
           original.status = "Contre-offre acceptée";
-          original.history.push({ status: original.status, date: accepted.updatedAt });
+          original.history.push({ status: original.status, date: accepted?.updatedAt || new Date().toLocaleString("fr-FR") });
         }
+      },
+    }];
+    if (bankAmount > 0) {
+      operations.push({
+        from: offer.buyerId,
+        to: BANK_ID,
+        amount: bankAmount,
+        description: choice === "redeem" ? `Levée d'hypothèque · ${property.name}` : `Intérêts d'hypothèque · ${property.name}`,
+        metadata: {
+          action: "property-trade-fee",
+          propertyId: property.id,
+          tradeId: offer.id,
+          undoGroup: offer.id,
+          mortgageChoice: choice,
+        },
       });
-      showMessage("Échange validé et soldes mis à jour.", true);
+    }
+    try {
+      transactMany(game, operations);
+      showMessage(`Échange validé et soldes mis à jour.${bankAmount ? ` ${money(bankAmount)} versés à la banque.` : ""}`, true);
       renderAll();
     } catch (error) {
       showMessage(error.message);
