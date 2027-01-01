@@ -19,5 +19,6 @@ Ouvrez l'adresse affichée. Créez d'abord une partie dans CITADELLE Banque.
 - Mise à jour immédiate du solde et journal partagé avec Banque, Voyages et le Hub.
 - Affichage des échéanciers actifs et des derniers reçus.
 - Page de paiement fictif sécurisée avec confirmation explicite et reçu de simulation : `secure.html`.
+- Bouton « Payer avec wallet » dans cette page pour débiter le solde fictif local de la Banque.
 
 Cette application n'accepte ni numéro de carte ni CVC et ne contacte aucun service de paiement. Les montants sont des unités de jeu stockées localement.

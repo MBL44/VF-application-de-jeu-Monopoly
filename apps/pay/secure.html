@@ -48,10 +48,12 @@
                   <div><dt>Prix du titre</dt><dd id="secure-total-price">0 M</dd></div>
                   <div><dt>Déjà réglé</dt><dd id="secure-amount-paid">0 M</dd></div>
                   <div><dt>Solde restant</dt><dd id="secure-amount-remaining">0 M</dd></div>
+                  <div><dt>Solde wallet fictif</dt><dd id="secure-wallet-balance">0 M</dd></div>
                   <div class="pay-due"><dt>À régler maintenant</dt><dd id="secure-amount-due">0 M</dd></div>
                 </dl>
                 <label class="secure-confirm" for="confirm-fictive"><input id="confirm-fictive" type="checkbox" required><span>Je confirme qu'il s'agit d'un paiement fictif de jeu et qu'aucune donnée bancaire ne sera demandée.</span></label>
                 <button id="confirm-payment" class="primary-button" type="submit" disabled>Confirmer le paiement fictif sécurisé <span aria-hidden="true">→</span></button>
+                <button id="wallet-payment" class="quiet-button secure-wallet-button" type="button" disabled>Payer avec wallet</button>
                 <p id="payment-note" class="form-help">La confirmation met uniquement à jour la partie fictive enregistrée sur cet appareil.</p>
               </form>
             </section>
