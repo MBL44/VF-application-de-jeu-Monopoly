@@ -45,6 +45,7 @@ function initializePlayerAccounts(players) {
     player.savingsBalance = Number.isSafeInteger(player.savingsBalance) ? player.savingsBalance : 0;
     player.projectBalance = Number.isSafeInteger(player.projectBalance) ? player.projectBalance : 0;
     player.cardLocked = Boolean(player.cardLocked);
+    if (!Number.isSafeInteger(player.turnsCompleted)) player.turnsCompleted = 0;
   });
 }
 
@@ -267,6 +268,7 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
       savingsBalance: 0,
       projectBalance: 0,
       cardLocked: false,
+      turnsCompleted: 0,
     })),
     history: [],
     positions: {},
@@ -275,6 +277,7 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
     doubles: {},
     owners: {},
     buildings: {},
+    features: { houses: false, hotels: false },
     mortgages: {},
     installments: {},
     tradeOffers: [],

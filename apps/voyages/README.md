@@ -17,7 +17,8 @@ Ouvrez l'adresse affichée. Créez d'abord une partie dans CITADELLE Banque pour
 - Catalogue de trois séjours de démonstration et sélection depuis une carte ou le formulaire.
 - Réservation fictive avec vérification du solde et débit du compte du joueur.
 - Historique des réservations local au navigateur.
-- Portefeuille des titres du plateau : achats, loyers simulés, constructions équilibrées, vente de bâtiments et hypothèques.
+- Portefeuille des titres du plateau : achats avec remise fidélité de 10 %, loyers simulés, constructions équilibrées, vente de bâtiments et hypothèques.
+- Options de partie pour activer les maisons et les hôtels, désactivées par défaut.
 - Construction d'une maison maximum par rue au niveau minimal du groupe, puis hôtel après quatre maisons sur chaque rue, avec stock banque de 32 maisons et 12 hôtels.
 - Loyer de base doublé uniquement lorsque le groupe complet est détenu par le même joueur et ne porte aucune construction.
 - Hypothèque possible sur un titre nu, avec valeur hypothécaire et intérêts de 10 % arrondis au supérieur.

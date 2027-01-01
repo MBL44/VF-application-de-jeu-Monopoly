@@ -73,6 +73,7 @@ function makeGameState(room) {
       savingsBalance: 0,
       projectBalance: 0,
       isAbandoned: false,
+      turnsCompleted: 0,
     }));
 
   for (let index = 0; index < room.settings.aiPlayers; index += 1) {
@@ -84,6 +85,7 @@ function makeGameState(room) {
       projectBalance: 0,
       isBot: true,
       isAbandoned: false,
+      turnsCompleted: 0,
     });
   }
 
@@ -100,6 +102,7 @@ function makeGameState(room) {
     doubles: {},
     owners: {},
     buildings: {},
+    features: { houses: false, hotels: false },
     mortgages: {},
     installments: {},
     tradeOffers: [],
@@ -854,6 +857,11 @@ class MultiplayerServer {
   advanceActivePlayer(room) {
     const state = room.state;
     if (!state?.players.length) return;
+    const currentPlayer = state.players[state.activePlayer];
+    if (currentPlayer) {
+      const completed = Number.isSafeInteger(currentPlayer.turnsCompleted) ? currentPlayer.turnsCompleted : 0;
+      currentPlayer.turnsCompleted = completed + 1;
+    }
     let index = state.activePlayer;
     for (let attempt = 0; attempt < state.players.length; attempt += 1) {
       index = (index + 1) % state.players.length;

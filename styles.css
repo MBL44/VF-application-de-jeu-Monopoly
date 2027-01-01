@@ -312,6 +312,12 @@ body[data-spectator="true"] form button, body[data-spectator="true"] #roll-dice-
 .board-player-row.is-active .board-player-name { color: var(--green); font-weight: 700; }
 .board-player-position { overflow: hidden; color: #a0a59b; font-size: 8px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 
+.property-options { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 14px 19px; }
+.property-options h2 { margin: 3px 0 5px; font-family: Georgia, serif; font-size: 18px; }
+.property-options p:last-child { margin: 0; color: var(--muted); font-size: 10px; }
+.property-option-toggles { display: flex; flex-wrap: wrap; gap: 12px; }
+.property-option-toggles label { display: flex; align-items: center; gap: 6px; color: #526055; font-size: 10px; white-space: nowrap; }
+.property-option-toggles input { accent-color: var(--green); }
 .property-summary { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 14px; padding: 16px 19px; }
 .property-summary .eyebrow { margin-bottom: 5px; }
 .property-summary h2 { margin: 0; font-family: Georgia, serif; font-size: 19px; }

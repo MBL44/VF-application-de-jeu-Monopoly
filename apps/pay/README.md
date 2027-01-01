@@ -15,6 +15,7 @@ Ouvrez l'adresse affichée. Créez d'abord une partie dans CITADELLE Banque.
 ## Fonctionnalités
 
 - Paiement comptant ou en 2 à 4 échéances sans frais pour les propriétés libres.
+- Remise fidélité de 10 % après le premier tour joué, appliquée au comptant et aux échéanciers.
 - Réservation d'un titre pendant son échéancier; la propriété rejoint le portefeuille du joueur au règlement complet.
 - Mise à jour immédiate du solde et journal partagé avec Banque, Voyages et le Hub.
 - Affichage des échéanciers actifs et des derniers reçus.

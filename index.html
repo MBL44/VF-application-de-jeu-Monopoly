@@ -168,6 +168,13 @@
         <section id="view-properties" class="view module-view" data-view="properties" hidden>
           <div class="module-heading"><div><p class="eyebrow">PATRIMOINE IMMOBILIER</p><h1>Construisez <span>votre empire.</span></h1><p>Consultez les titres disponibles et gérez les propriétés de la partie.</p></div><span class="module-stamp">CITADELLE · PROPRIÉTÉS</span></div>
           <div class="demo-banner"><span class="banner-icon" aria-hidden="true">i</span><span>Les achats et constructions sont simulés avec les fonds de la partie. <strong>Aucune transaction réelle.</strong></span></div>
+          <div class="property-options panel">
+            <div><p class="eyebrow">FIDÉLITÉ & CONSTRUCTIONS</p><h2>Options de la partie</h2><p id="property-loyalty-note">La remise de 10 % s’active après le premier tour joué.</p></div>
+            <div class="property-option-toggles">
+              <label><input id="houses-enabled" type="checkbox"> Maisons</label>
+              <label><input id="hotels-enabled" type="checkbox"> Hôtels</label>
+            </div>
+          </div>
           <div class="property-summary panel"><div><p class="eyebrow">VOTRE PORTEFEUILLE</p><h2 id="property-summary-title">Les propriétés du plateau</h2></div><div class="property-summary-metrics"><span><strong id="owned-property-count">0</strong> titres possédés</span><span><strong id="property-value-total">0 M</strong> valeur d'achat</span></div></div>
           <p id="properties-empty" class="empty-history" hidden>Créez une partie dans CITADELLE Banque pour acheter et construire sur les propriétés.</p>
           <div id="properties-list" class="property-grid"></div>
