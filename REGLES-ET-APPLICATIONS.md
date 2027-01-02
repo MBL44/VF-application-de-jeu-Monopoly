@@ -159,6 +159,101 @@ Arrêter le serveur en cours avant d’en démarrer un autre. Les instructions d
 
 ## Vérifications
 
+```
+dans Propriétés 
+
+* La construction doit être **équilibrée** : ajoutez au maximum 1 maison par terrain du groupe avant de passer à la suivante.
+* Vous passez à l'hôtel après **4 maisons** sur chaque terrain du groupe (en rendant les maisons à la banque). En cas de pénurie physique de maisons, la construction est bloquée. 
+  3. Achats, enchères et loyers
+
+  • Propriété libre : Vous pouvez l'acheter au prix indiqué. Si vous refusez, le banquier la met immédiatement aux enchères entre tous les joueurs (y compris vous).
+  • Propriété adverse : Payez le loyer indiqué. Sur un groupe complet de même couleur sans construction, le loyer de base est doublé.
+  • Hypothèque : En manque de liquidités, vous pouvez hypothéquer un terrain (sans construction dessus) auprès de la banque pour récupérer du cash ; vous ne percevez plus de loyer dessus tant qu'il est hypothéqué. Si vous ne pouvez pas payer un créancier (même après vente de bâtiments et hypothèques), vous faites **faillite** et quittez la partie. les joueurs peuvent négocier et échanger librement des propriétés nues, de l'argent et des cartes « Libéré de prison » à n'importe quel moment, à condition que les terrains échangés ne portent aucune construction.
+
+  Ce qui peut être échangé
+
+  • Terrains nus : Les titres de propriété (rues, gares, compagnies) peuvent être vendus ou troqués contre d'autres terrains, de l'argent ou les deux.
+
+  • Argent liquide : Le prix est fixé librement entre les joueurs, sans rapport obligatoire avec la valeur imprimée sur la carte.
+
+  • Cartes « Libéré de prison » : Elles peuvent être achetées ou intégrées dans un échange à un prix convenu entre les joueurs.
+
+  Conditions et restrictions strictes
+
+  • Aucune construction autorisée : Il est interdit de vendre ou d'échanger un terrain sur lequel se trouvent des maisons ou des hôtels. Pour céder un terrain d'un groupe bâti, le propriétaire doit d'abord revendre toutes les constructions de cette couleur à la banque (à moitié prix).
+
+  • Terrains hypothéqués : Il est tout à fait permis d'échanger ou de vendre un terrain hypothéqué. L'acheteur doit alors choisir immédiatement entre lever l'hypothèque (en payant la valeur hypothécaire + 10 % d'intérêts à la banque) ou conserver l'hypothèque (en payant uniquement les 10 % d'intérêts immédiatement, puis la valeur complète plus tard s'il souhaite la lever).
+
+  • Timing : Les échanges peuvent se faire à votre tour ou pendant le tour d'un adversaire, sauf pour échapper artificiellement à un paiement déjà dû (il faut régler sa dette avant de négocier des achats, bien qu'on puisse vendre un terrain à un autre joueur pour obtenir le cash nécessaire à un paiement).
+
+  Ce qui est interdit par les règles officielles
+
+  • Accords sur les loyers : Il est interdit d'inclure des promesses d'immunité de loyer dans un échange (ex. : « Je te cède cette rue si tu ne me fais pas payer de loyer pendant 3 tours »).
+
+  • Prêts entre joueurs : Un joueur ne peut pas prêter d'argent à un autre joueur ; tout échange financier doit être immédiat et définitif.
+
+  • Échanges triangulaires différés : Tout accord doit être exécuté instantanément et sans condition future.
+
+  immédiatement régler des frais d'intérêt de 10 % calculés sur la valeur de l'hypothèque à la banque, en plus du prix négocié avec le vendeur.
+
+  Deux choix s'offrent alors immédiatement à l'acheteur :
+
+  Option choisie par l'acheteur	Paiement immédiat à la banque	Paiement ultérieur pour lever l'hypothèque	Coût total versé à la banque
+
+  1\. Lever l'hypothèque tout de suite	Valeur de l'hypothèque + 10 %	Aucun (le terrain redevient actif)	110 % de la valeur hypothécaire
+
+  2\. Conserver l'hypothèque	10 % de la valeur hypothécaire uniquement	Valeur de l'hypothèque + 10 % au moment du déblocage	120 % de la valeur hypothécaire
+
+  Réponse du Mode IA pour Le calcul exact des frais lors du rachat d'une propriété hypothéquéeExporter vers Sheets
+
+  Exemple concret (Gare Montparnasse)
+
+  La Gare Montparnasse coûte 200 € à l'achat et sa valeur hypothécaire (inscrite au dos de la carte) est de 100 €. Supposons que vous la rachetiez 150 € à un adversaire alors qu'elle est hypothéquée :
+
+  1\. Prix d'achat : Vous versez 150 € au joueur vendeur.
+
+  2\. Frais bancaires selon votre choix :
+
+  	• Si vous levez l'hypothèque immédiatement : Vous payez 110 € à la banque (100 € de capital + 10 € d'intérêts). Le terrain est remis face visible et génère à nouveau des loyers. (Coût total : 260 €).
+
+  	• Si vous laissez le terrain hypothéqué : Vous payez 10 € d'intérêts à la banque tout de suite. Si vous décidez plus tard dans la partie de lever l'hypothèque, vous devrez repayer 110 € (100 € + à nouveau 10 € d'intérêts). (Coût total final : 270 €).
+
+  Règles pratiques à retenir
+
+  • Arrondi : Si le calcul des 10 % donne un chiffre avec des décimales (par exemple sur une valeur hypothécaire de 75 € ou 35 €), l'usage officiel veut que l'on arrondisse à l'unité ou au billet le plus proche selon le matériel de la boîte (souvent à l'euro supérieur ou au multiple de 5 dans les anciennes éditions en francs/euros sans billets de 1 €).
+
+  • Faillite envers un joueur : Si vous récupérez des propriétés hypothéquées parce qu'un adversaire fait faillite contre vous, la règle est strictement identique : vous devez payer immédiatement les 10 % d'intérêts sur chaque terrain hypothéqué reçu. dans la bank immédiatement régler des frais d'intérêt de 10 % calculés sur la valeur de l'hypothèque à la banque, en plus du prix négocié avec le vendeur.
+
+  Deux choix s'offrent alors immédiatement à l'acheteur :
+
+  Option choisie par l'acheteur	Paiement immédiat à la banque	Paiement ultérieur pour lever l'hypothèque	Coût total versé à la banque
+
+  1\. Lever l'hypothèque tout de suite	Valeur de l'hypothèque + 10 %	Aucun (le terrain redevient actif)	110 % de la valeur hypothécaire
+
+  2\. Conserver l'hypothèque	10 % de la valeur hypothécaire uniquement	Valeur de l'hypothèque + 10 % au moment du déblocage	120 % de la valeur hypothécaire
+
+  Réponse du Mode IA pour Le calcul exact des frais lors du rachat d'une propriété hypothéquéeExporter vers Sheets
+
+  Exemple concret (Gare Montparnasse)
+
+  La Gare Montparnasse coûte 200 € à l'achat et sa valeur hypothécaire (inscrite au dos de la carte) est de 100 €. Supposons que vous la rachetiez 150 € à un adversaire alors qu'elle est hypothéquée :
+
+  1\. Prix d'achat : Vous versez 150 € au joueur vendeur.
+
+  2\. Frais bancaires selon votre choix :
+
+  	• Si vous levez l'hypothèque immédiatement : Vous payez 110 € à la banque (100 € de capital + 10 € d'intérêts). Le terrain est remis face visible et génère à nouveau des loyers. (Coût total : 260 €).
+
+  	• Si vous laissez le terrain hypothéqué : Vous payez 10 € d'intérêts à la banque tout de suite. Si vous décidez plus tard dans la partie de lever l'hypothèque, vous devrez repayer 110 € (100 € + à nouveau 10 € d'intérêts). (Coût total final : 270 €).
+
+  Règles pratiques à retenir
+
+  • Arrondi : Si le calcul des 10 % donne un chiffre avec des décimales (par exemple sur une valeur hypothécaire de 75 € ou 35 €), l'usage officiel veut que l'on arrondisse à l'unité ou au billet le plus proche selon le matériel de la boîte (souvent à l'euro supérieur ou au multiple de 5 dans les anciennes éditions en francs/euros sans billets de 1 €).
+
+  • Faillite envers un joueur : Si vous récupérez des propriétés hypothéquées parce qu'un adversaire fait faillite contre vous, la règle est strictement identique : vous devez payer immédiatement les 10 % d'intérêts sur chaque terrain hypothéqué reçu.
+```
+ceer un système   fidélité pour les Propriété de Propriété   qu'il fait moins le pix de 1 tour pour notre clients  Directeur une maison ou  d'hôtel qui acitvre par defaut li est desactive Connecter une api de paiements ceer page de Paiement en ligne sécurisé pour les rue ceer un app comme [Google Wallet](https://wallet.google/) est le portefeuille numérique gratuit de Google permettant de stocker vos cartes bancaires et vos titres du quotidien sur smartphone Android et montre connectée (Wear OS) et **Google Pay est le service de paiement numérique sécurisé développé par Google**. Il permet de régler vos achats sans contact en magasin (via l'application [Google Wallet](https://wallet.google/intl/fr_fr/)), en ligne ou directement dans vos applications, sans avoir à sortir votre carte bancaire et une api pour Paiement en ligne sécurisé
+
 ```sh
 npm test
 node --experimental-default-type=module --test apps/shared/property-rules.test.mjs
